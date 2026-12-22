@@ -2,16 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>MyCo</title>
+<title>MB Collect</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#E3DFDE">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyCo">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="myco-logo.png">
-<link rel="icon" href="myco-logo.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../myco-logo.png">
+<link rel="icon" href="../mb-collect-icon.png">
 <style>
   :root {
     /* Palette: 1 #E3DFDE (primary), 2 #A77464, 3 #1F1A38, 4 #5B7553, 5 #2274A5. Darker/lighter shades only where contrast needs them. */
@@ -24,122 +24,346 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
     font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg);
+    padding: calc(env(safe-area-inset-top) + 10px) 12px 8px; border-bottom: 1px solid var(--line); }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 8px; }
+  .top h1 { flex: 1; text-align: center; }
+  h1 { margin: 0; font-size: 20px; }
   .signout { border: 1px solid var(--field); background: transparent; color: var(--muted);
-    border-radius: 999px; padding: 6px 12px; font-size: 13px; }
-
-  /* Sign-in screen */
-  #auth, #home { display: none; }
-  body:not(.authed) #auth { display: block; }
-  body.authed #home { display: block; }
-  #auth { min-height: 100vh; padding: calc(env(safe-area-inset-top) + 48px) 20px 24px; max-width: 420px; margin: 0 auto; }
-  #auth .logo { width: 104px; height: 104px; border-radius: 24px; display: block; margin: 0 0 14px; }
-  #auth h1 { font-size: 26px; margin: 0 0 4px; }
-  #auth p.sub { color: var(--muted); margin: 0 0 20px; }
-  #auth label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
-  #auth input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--field);
+    border-radius: 999px; padding: 6px 12px; font-size: 13px; text-decoration: none; }
+  .search { width: 100%; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--field);
     background: var(--card); color: var(--text); font-size: 16px; }
-  #auth input:focus { outline: 2px solid var(--accent); }
+  .search:focus { outline: 2px solid var(--accent); }
+  .searchbox { position: relative; }
+  .search { padding-right: 46px; }
+  .search::-webkit-search-cancel-button, .search::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+  .clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px;
+    border: 0; border-radius: 50%; background: var(--line); color: var(--text); display: grid; place-items: center;
+    padding: 0; cursor: pointer; }
+  .clear[hidden] { display: none; }
+  .clear svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+  .chips { display: flex; gap: 8px; margin-top: 8px; overflow-x: auto; padding-bottom: 2px; }
+  .chip { flex: none; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--field);
+    background: transparent; color: var(--muted); font-size: 14px; }
+  .chip.on { background: var(--navy); color: var(--bg); border-color: var(--navy); font-weight: 600; }
+  .stats { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+  main { padding: 12px 12px calc(env(safe-area-inset-bottom) + 24px); }
+  .group { margin: 4px 0 18px; }
+  .group h2 { font-size: 15px; margin: 6px 2px 8px; display: flex; justify-content: space-between; align-items: baseline; }
+  .group h2 span { font-weight: 400; font-size: 13px; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .card { background: var(--card); border-radius: 14px; overflow: hidden; border: 2px solid var(--line);
+    padding: 0; color: inherit; }
+  .card.owned { border-color: var(--owned); }
+  .card.wanted { border-color: var(--wanted-line); }
+  .pic { position: relative; aspect-ratio: 1 / 1; background: rgba(31,26,56,.04); display: grid; place-items: center; }
+  .pic img { width: 100%; height: 100%; object-fit: contain; opacity: 1; filter: none; }
+  .pic .noimg { color: var(--muted); font-size: 13px; }
+  .badge { position: absolute; bottom: 6px; left: 6px; font-size: 11px; font-weight: 700; padding: 3px 8px;
+    border-radius: 999px; background: var(--navy); color: var(--bg); }
+  .act { position: absolute; top: 6px; width: 42px; height: 42px; border-radius: 50%; border: 0; padding: 0;
+    background: var(--navy); color: var(--bg); display: grid; place-items: center; cursor: pointer; }
+  .act.heart { left: 6px; } .act.check { right: 6px; }
+  .act svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2;
+    stroke-linecap: round; stroke-linejoin: round; }
+  .act.check svg { stroke-width: 3; }
+  .act.heart.on { background: var(--wanted); color: var(--navy); }
+  .act.heart.on svg { fill: currentColor; }
+  .act.check.on { background: var(--owned); color: #fff; }
+  .info { padding: 8px 10px 10px; }
+  .info b { display: block; font-size: 15px; }
+  .info small { color: var(--muted); font-size: 12px; }
+  .msg { text-align: center; color: var(--muted); padding: 40px 16px; }
+
+  .who { margin-top: 4px; font-size: 12px; line-height: 1.3; }
+  .who.w { color: var(--wanted-text); } .who.o { color: var(--owned-text); }
+  .chip.person { margin-top: 8px; }
+  .chip.person[hidden] { display: none; }
+  #sheet { position: fixed; inset: 0; z-index: 20; background: rgba(31,26,56,.55); display: flex; align-items: flex-end; }
+  #sheet[hidden] { display: none; }
+  .sheetbox { width: 100%; max-width: 520px; margin: 0 auto; background: var(--card); border-radius: 18px 18px 0 0;
+    padding: 16px 16px calc(env(safe-area-inset-bottom) + 20px); max-height: 85vh; overflow-y: auto; }
+  .sheethead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .sheethead b { font-size: 18px; }
+  .sheetbox h3 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 18px 0 6px; text-transform: uppercase; letter-spacing: .04em; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .row input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--accent); flex: none; }
+  .mini { border: 1px solid var(--accent-text); background: transparent; color: var(--accent-text); border-radius: 999px; padding: 6px 12px; font-size: 13px; margin-left: 6px; }
+  .mini:disabled { border-color: var(--field); color: var(--muted); }
+  .hint { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
   .btn { width: 100%; margin-top: 14px; padding: 13px; border-radius: 12px; border: 1px solid var(--navy);
     font-size: 16px; font-weight: 600; background: var(--navy); color: var(--bg); }
-  .btn:disabled { opacity: .5; }
-  #authmsg { min-height: 22px; margin-top: 14px; font-size: 14px; color: var(--wanted-text); }
-
-  /* App picker */
-  #home { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 24px); }
-  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-  .top .brand { display: flex; align-items: center; gap: 10px; }
-  .top .mark { width: 34px; height: 34px; display: block; }
-  .top h1 { margin: 0; font-size: 22px; }
-  .hello { color: var(--muted); font-size: 14px; margin: 2px 0 18px; }
-  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .tile { display: block; text-decoration: none; color: inherit; background: var(--card); border: 2px solid var(--line);
-    border-radius: 18px; padding: 16px 14px 14px; text-align: center; position: relative; }
-  a.tile:active { border-color: var(--accent); }
-  .tile img { width: 84px; height: 84px; display: block; margin: 0 auto 10px; }
-  .tile b { display: block; font-size: 16px; }
-  .tile small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
-  .tile.soon { opacity: .6; }
-  .tile .soonbadge { position: absolute; top: 10px; right: 10px; font-size: 11px; font-weight: 700; padding: 3px 8px;
-    border-radius: 999px; background: var(--navy); color: var(--bg); }
+  .btn.alt { background: transparent; color: var(--navy); margin-top: 10px; }
 </style>
 </head>
 <body>
 
-<section id="auth">
-  <img class="logo" src="myco-logo.png" alt="">
-  <h1>MyCo</h1>
-  <p class="sub">Sign in with your username and PIN.</p>
-  <form id="authform">
-    <label for="username">Username</label>
-    <input id="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" required>
-    <label for="pin">PIN (4 to 8 digits)</label>
-    <input id="pin" type="password" autocomplete="current-password" inputmode="numeric" pattern="[0-9]*" maxlength="8" required>
-    <button id="signin" class="btn" type="submit">Sign in</button>
-  </form>
-  <div id="authmsg" role="status"></div>
-</section>
-
-<section id="home">
+<header>
   <div class="top">
-    <div class="brand"><img class="mark" src="myco-icon.png" alt=""><h1>MyCo</h1></div>
-    <button id="signout" class="signout" type="button">Sign out</button>
+    <a id="back" class="signout" href="../index.html">‹ MyCo</a>
+    <h1>MB Collect</h1>
+    <button id="settings" class="signout" type="button">Settings</button>
   </div>
-  <p class="hello" id="hello"></p>
-  <div class="tiles" id="tiles"></div>
-</section>
+  <div class="searchbox">
+    <input id="q" class="search" type="search" placeholder="Search a figure or a collection" autocomplete="off">
+    <button id="clear" class="clear" type="button" aria-label="Clear search" hidden>
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="chips" id="chips">
+    <button class="chip on" data-f="all">All</button>
+    <button class="chip" data-f="owned">Owned</button>
+    <button class="chip" data-f="missing">Missing</button>
+    <button class="chip" data-f="wanted">Wanted</button>
+    <button class="chip" data-f="others">Others want</button>
+    <button class="chip" data-f="secret">Secrets</button>
+  </div>
+  <button id="personchip" class="chip on person" type="button" hidden></button>
+  <p class="stats" id="stats"></p>
+</header>
+<main id="main"><div class="msg">Loading…</div></main>
 
-<script src="config.js"></script>
-<script src="common.js"></script>
+<div id="sheet" hidden>
+  <div class="sheetbox" role="dialog" aria-label="Settings">
+    <div class="sheethead"><b>Settings</b><button id="sheetclose" class="signout" type="button">Close</button></div>
+    <div id="sheetbody"></div>
+  </div>
+</div>
+
+<script src="../config.js"></script>
+<script src="../common.js"></script>
 <script>
+// Sign-in is handled by MyCo (../common.js). If nobody is signed in, go to the MyCo sign-in screen.
+if (!MyCo.session) location.replace('../index.html');
+MyCo.onSignedOut(() => location.replace('../index.html'));
+
+const { SUPABASE_URL } = window.APP_CONFIG;
+const api = MyCo.api;
+const S = () => MyCo.session;
+const img = p => p ? `${SUPABASE_URL}/storage/v1/object/public/figure-images/${p}` : '';
+const VIEW_KEY = 'mbcollect_view';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-// Add a new app here: one line. Set ready:true and href once it is built.
-const APPS = [
-  { name: 'MB Collect', desc: 'Figures', icon: 'mb-collect-icon.png', href: 'mb-collect/index.html', ready: true },
-  { name: 'Pokellect',  desc: 'Pokémon cards', icon: 'pokellect-icon.png', href: 'pokellect/index.html', ready: true },
-];
+let rows = [], filter = 'all', query = '';
+let saves = 0, lastLoad = 0, pendingReload = false;
+let profiles = [], byFig = new Map(), person = null, settingsOpen = false;
 
-function renderTiles() {
-  $('tiles').innerHTML = APPS.map(a => {
-    const inner = `<img src="${a.icon}" alt=""><b>${esc(a.name)}</b><small>${esc(a.desc)}</small>`;
-    return a.ready
-      ? `<a class="tile" href="${a.href}">${inner}</a>`
-      : `<div class="tile soon" aria-disabled="true"><span class="soonbadge">Soon</span>${inner}</div>`;
-  }).join('');
+// Offline copy: the key ends with the person's id so MyCo can clear it on sign out.
+const cacheKey = () => 'mbcollect_rows_v2_' + S().user.id;
+
+function startApp() {
+  restoreView();
+  $('main').innerHTML = '<div class="msg">Loading…</div>';
+  load();
 }
 
-function show() {
-  const s = MyCo.session;
-  document.body.classList.toggle('authed', !!s);
-  if (s) $('hello').textContent = 'Hi, ' + (s.user.name || '');
-  else $('pin').value = '';
+// ---------- Collection ----------
+async function load(silent) {
+  if (!S()) return;
+  lastLoad = Date.now();
+  try {
+    const r = await api('figure_search?select=*&order=collection_name.asc,sort_order.asc');
+    if (!r.ok) throw new Error(r.status);
+    rows = await r.json();
+    try { localStorage.setItem(cacheKey(), JSON.stringify(rows)); } catch {}
+  } catch (e) {
+    if (!S()) return;
+    if (silent && rows.length) return; // quiet refresh failed: keep what is on screen
+    try { rows = JSON.parse(localStorage.getItem(cacheKey()) || '[]'); } catch { rows = []; }
+    if (!rows.length) { $('main').innerHTML = '<div class="msg">Could not load your collection. Check your connection and the keys in config.js.</div>'; return; }
+  }
+  render();
+  loadPeople().then(() => { if (S()) { render(); renderSettings(); } });
 }
 
-$('authform').addEventListener('submit', async e => {
-  e.preventDefault();
-  $('signin').disabled = true; $('authmsg').textContent = '';
-  try { await MyCo.signIn($('username').value, $('pin').value); $('pin').value = ''; show(); }
-  catch (err) { $('authmsg').textContent = err.message; }
-  finally { $('signin').disabled = false; }
+// Other people's shared lists. Small (figure, status, name only); if it fails, the app just shows what it had.
+async function loadPeople() {
+  try {
+    const me = S().user.id;
+    const [p, o] = await Promise.all([
+      api('profiles?select=user_id,username,share_wanted,share_owned&order=username.asc'),
+      api(`owned?select=figure_id,status,user_id,profiles(username)&user_id=neq.${me}`),
+    ]);
+    if (!p.ok || !o.ok) return;
+    profiles = await p.json();
+    const map = new Map();
+    for (const x of await o.json()) {
+      if (!map.has(x.figure_id)) map.set(x.figure_id, []);
+      map.get(x.figure_id).push({ user_id: x.user_id, status: x.status, name: x.profiles?.username || 'someone' });
+    }
+    byFig = map;
+  } catch {}
+}
+const myProfile = () => profiles.find(p => p.user_id === S()?.user.id);
+
+function visible() {
+  const q = query.trim().toLowerCase();
+  return rows.filter(r => {
+    if (q && !(r.figure_name.toLowerCase().includes(q) || r.collection_name.toLowerCase().includes(q))) return false;
+    if (person && !(byFig.get(r.id) || []).some(x => x.user_id === person.id && x.status === person.kind)) return false;
+    if (filter === 'owned') return r.status === 'owned';
+    if (filter === 'missing') return r.status !== 'owned';
+    if (filter === 'wanted') return r.status === 'wanted';
+    if (filter === 'secret') return r.is_secret;
+    if (filter === 'others') return (byFig.get(r.id) || []).some(x => x.status === 'wanted');
+    return true;
+  });
+}
+
+function whoHtml(id) {
+  const l = byFig.get(id); if (!l) return '';
+  const w = l.filter(x => x.status === 'wanted').map(x => esc(x.name));
+  const o = l.filter(x => x.status === 'owned').map(x => esc(x.name));
+  return (w.length ? `<div class="who w">♥ ${w.join(', ')} want${w.length === 1 ? 's' : ''} this</div>` : '')
+       + (o.length ? `<div class="who o">✓ ${o.join(', ')} ${o.length === 1 ? 'has' : 'have'} this</div>` : '');
+}
+
+function render() {
+  const list = visible();
+  const owned = rows.filter(r => r.status === 'owned').length;
+  $('stats').textContent = `${owned} of ${rows.length} figures owned`;
+  if (!list.length) { $('main').innerHTML = '<div class="msg">No figures match.</div>'; return; }
+  const groups = new Map();
+  for (const r of list) { if (!groups.has(r.collection_name)) groups.set(r.collection_name, []); groups.get(r.collection_name).push(r); }
+  let html = '';
+  for (const [name, items] of groups) {
+    const all = rows.filter(r => r.collection_name === name);
+    const have = all.filter(r => r.status === 'owned').length;
+    html += `<section class="group"><h2>${esc(name)} <span>${have} / ${all.length}</span></h2><div class="grid">`;
+    for (const r of items) {
+      const st = r.status === 'owned' ? 'owned' : r.status === 'wanted' ? 'wanted' : '';
+      html += `<div class="card ${st}" data-id="${r.id}">
+        <div class="pic">${r.image_path ? `<img loading="lazy" src="${img(r.image_path)}" alt="${esc(r.figure_name)}">` : '<span class="noimg">No picture</span>'}
+          ${r.is_secret ? '<span class="badge">SECRET</span>' : ''}
+          ${st !== 'owned' ? `<button class="act heart ${st === 'wanted' ? 'on' : ''}" data-a="wanted" aria-label="Want ${esc(r.figure_name)}" aria-pressed="${st === 'wanted'}"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 6.5 5.5 5.5 0 0 1 21.5 12c-2.5 4.4-9.5 9-9.5 9z"/></svg></button>` : ''}
+          <button class="act check ${st === 'owned' ? 'on' : ''}" data-a="owned" aria-label="Own ${esc(r.figure_name)}" aria-pressed="${st === 'owned'}"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+        </div>
+        <div class="info"><b>${esc(r.figure_name)}</b><small>${esc(r.collection_name)}</small>${whoHtml(r.id)}</div></div>`;
+    }
+    html += '</div></section>';
+  }
+  $('main').innerHTML = html;
+}
+
+async function setStatus(id, status) {
+  const row = rows.find(r => r.id === id); if (!row) return;
+  const before = row.status;
+  row.status = status === 'none' ? null : status; render();
+  saves++;
+  try {
+    let r;
+    if (status === 'none') {
+      r = await api(`owned?figure_id=eq.${id}`, { method: 'DELETE' });
+    } else {
+      // No on_conflict given: the database uses the table's own key (person + figure).
+      r = await api('owned', { method: 'POST',
+        headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
+        body: JSON.stringify({ figure_id: id, status }) });
+    }
+    if (!r.ok) throw new Error(r.status);
+    try { localStorage.setItem(cacheKey(), JSON.stringify(rows)); } catch {}
+  } catch { if (S()) { row.status = before; render(); alert('Could not save. Check your connection and try again.'); } }
+  finally { saves--; if (!saves && pendingReload) location.reload(); }
+}
+
+// ---------- Settings and other people ----------
+function updatePerson() {
+  const b = $('personchip');
+  b.hidden = !person;
+  if (person) b.textContent = `${person.name}'s ${person.kind} list  ✕`;
+}
+function renderSettings() {
+  if (!settingsOpen) return;
+  const me = myProfile();
+  const others = profiles.filter(p => p.user_id !== S().user.id);
+  let h = `<p class="hint">Signed in as <b>${esc(S().user.name || '')}</b></p><h3>Sharing</h3>`;
+  if (me) {
+    h += `<label class="row"><span>Share my wanted list</span><input type="checkbox" data-k="share_wanted" ${me.share_wanted ? 'checked' : ''}></label>
+          <label class="row"><span>Share my owned list</span><input type="checkbox" data-k="share_owned" ${me.share_owned ? 'checked' : ''}></label>
+          <p class="hint">Other people who sign in can see lists you share. Turn either off to keep it private.</p>`;
+  } else h += '<p class="hint">Settings are not available right now.</p>';
+  h += '<h3>People</h3>';
+  if (!others.length) h += '<p class="hint">No one else has signed up yet.</p>';
+  for (const p of others) {
+    h += `<div class="row"><span>${esc(p.username)}</span><span>
+      <button class="mini" data-uid="${p.user_id}" data-kind="wanted" ${p.share_wanted ? '' : 'disabled'}>${p.share_wanted ? 'Wanted' : 'Wanted: private'}</button>
+      <button class="mini" data-uid="${p.user_id}" data-kind="owned" ${p.share_owned ? '' : 'disabled'}>${p.share_owned ? 'Owned' : 'Owned: private'}</button></span></div>`;
+  }
+  h += '<button class="btn alt" type="button" data-a="signout">Sign out</button>';
+  $('sheetbody').innerHTML = h;
+}
+function openSettings(open) { settingsOpen = open; $('sheet').hidden = !open; renderSettings(); }
+async function setShare(key, val) {
+  const p = myProfile(); if (!p) return;
+  const before = p[key]; p[key] = val; renderSettings();
+  try {
+    const r = await api(`profiles?user_id=eq.${S().user.id}`, { method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ [key]: val }) });
+    if (!r.ok) throw new Error(r.status);
+  } catch { if (S()) { p[key] = before; renderSettings(); alert('Could not save that setting. Try again.'); } }
+}
+$('settings').addEventListener('click', () => openSettings(true));
+$('sheetclose').addEventListener('click', () => openSettings(false));
+$('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') openSettings(false); });
+$('sheetbody').addEventListener('change', e => { const k = e.target.dataset.k; if (k) setShare(k, e.target.checked); });
+$('sheetbody').addEventListener('click', e => {
+  if (e.target.closest('[data-a="signout"]')) { MyCo.signOut(); return; }
+  const b = e.target.closest('[data-uid]'); if (!b || b.disabled) return;
+  const p = profiles.find(x => x.user_id === b.dataset.uid); if (!p) return;
+  person = { id: p.user_id, name: p.username, kind: b.dataset.kind };
+  updatePerson(); openSettings(false); render();
 });
-$('signout').addEventListener('click', () => MyCo.signOut());
-MyCo.onSignedOut(show);
+$('personchip').addEventListener('click', () => { person = null; updatePerson(); render(); });
 
-// Refresh whenever MyCo is opened or comes back to the front: check the sign-in and look for a new version.
-function refresh() { if (MyCo.session) MyCo.token(); MyCo.checkUpdate(); }
+// ---------- Refresh whenever the app is opened or comes back to the front ----------
+function refresh() {
+  if (!S() || saves > 0 || Date.now() - lastLoad < 3000) return;
+  load(true);
+  MyCo.checkUpdate();
+}
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
-window.addEventListener('pageshow', e => { if (e.persisted) { show(); refresh(); } });
+window.addEventListener('pageshow', e => { if (e.persisted) refresh(); });
 window.addEventListener('online', refresh);
 
-// A new version was installed: reload to use it, unless someone is in the middle of signing in.
-MyCo.registerSW('sw.js', { onNewVersion: () => {
-  if (!MyCo.session && ($('username').value || $('pin').value)) return; // applies on next open
+// Keep the search and filter if the page reloads for a new version.
+function saveView() { try { sessionStorage.setItem(VIEW_KEY, JSON.stringify({ query, filter })); } catch {} }
+function restoreView() {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(VIEW_KEY) || 'null');
+    if (v) { query = v.query || ''; filter = v.filter || 'all'; }
+  } catch {}
+  $('q').value = query; $('clear').hidden = !query;
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.f === filter));
+}
+
+$('q').addEventListener('input', e => { query = e.target.value; $('clear').hidden = !query; saveView(); render(); });
+$('clear').addEventListener('click', () => {
+  $('q').value = ''; query = ''; $('clear').hidden = true; saveView(); render(); $('q').focus();
+});
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  filter = b.dataset.f; saveView();
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b));
+  render();
+});
+$('main').addEventListener('click', e => {
+  const btn = e.target.closest('.act'); if (!btn) return;
+  const id = btn.closest('.card').dataset.id;
+  const row = rows.find(r => r.id === id); if (!row) return;
+  const want = btn.dataset.a;
+  setStatus(id, row.status === want ? 'none' : want);
+});
+
+// A newer version of MyCo was installed: reload once to use it, without cutting off a save.
+MyCo.registerSW('../sw.js', { onNewVersion: () => {
+  saveView();
+  if (saves > 0) { pendingReload = true; return; }
   location.reload();
 } });
 
-renderTiles();
-show();
+try { localStorage.removeItem('mbcollect_rows_v1'); } catch {} // old shared copy from before sign-in
+if (S()) startApp();
 </script>
 </body>
 </html>
