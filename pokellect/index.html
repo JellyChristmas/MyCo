@@ -65,9 +65,8 @@
   .card.owned { border-color: var(--owned); }
   .card.wanted { border-color: var(--wanted-line); }
   .pic { position: relative; aspect-ratio: 5 / 7; background: #1f1a3812; display: grid; place-items: center; text-align: center; }
-  .pic img { width: 100%; height: 100%; object-fit: contain; }
+  .pic img { width: 100%; height: 100%; object-fit: contain; opacity: 1; filter: none; }
   .pic .noimg { color: var(--muted); font-size: 13px; padding: 8px; }
-  .card:not(.owned) .pic img { opacity: .55; }
   .act { position: absolute; top: 6px; width: 42px; height: 42px; border-radius: 50%; border: 0; padding: 0;
     background: rgba(31,26,56,.78); color: #fff; display: grid; place-items: center; }
   .act.heart { left: 6px; } .act.check { right: 6px; }
@@ -143,7 +142,7 @@ const putCache = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); }
 async function loadSets() {
   try {
     const list = await tcg('/sets');
-    sets = list.map(s => ({ id: s.id, name: s.name, logo: s.logo || '', total: s.cardCount?.total || s.cardCount?.official || 0 })).reverse();
+    sets = list.map(s => ({ id: s.id, name: s.name, logo: s.logo || '', symbol: s.symbol || '', total: s.cardCount?.total || s.cardCount?.official || 0 })).reverse();
     putCache(setsKey, sets);
   } catch { sets = getCache(setsKey) || sets; }
 }
@@ -193,6 +192,17 @@ function render() {
   inSet ? renderSet() : renderSets();
 }
 
+// Set picture: TCGdex logo, then TCGdex symbol, then pokemontcg.io's logo; if none loads, only the name shows.
+function logoImg(s) {
+  const alts = [s.logo && s.logo + '.png', s.symbol && s.symbol + '.png', `https://images.pokemontcg.io/${encodeURIComponent(s.id)}/logo.png`].filter(Boolean);
+  return `<img loading="lazy" src="${esc(alts[0])}" data-alts="${esc(JSON.stringify(alts.slice(1)))}" alt="" onerror="nextLogo(this)">`;
+}
+function nextLogo(img) {
+  let rest = []; try { rest = JSON.parse(img.dataset.alts || '[]'); } catch {}
+  if (!rest.length) { img.remove(); return; }
+  img.dataset.alts = JSON.stringify(rest.slice(1)); img.src = rest[0];
+}
+
 function renderSets() {
   const q = query.trim().toLowerCase();
   const list = sets.filter(s => !q || s.name.toLowerCase().includes(q));
@@ -203,7 +213,7 @@ function renderSets() {
   $('main').innerHTML = '<div class="grid">' + list.map(s => {
     const n = ownedIn(s.id), pct = s.total ? Math.min(100, Math.round(n / s.total * 100)) : 0;
     return `<button class="set ${s.total && n >= s.total ? 'done' : ''}" data-set="${esc(s.id)}">
-      <div class="logo">${s.logo ? `<img loading="lazy" src="${esc(s.logo)}.png" alt="" onerror="this.remove()">` : ''}</div>
+      <div class="logo">${logoImg(s)}</div>
       <b>${esc(s.name)}</b><small>${n} / ${s.total}</small><div class="bar"><i style="width:${pct}%"></i></div></button>`;
   }).join('') + '</div>';
 }
