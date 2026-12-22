@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pokellect</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#E3DFDE">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MyCo">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../myco-logo.png">
+<link rel="icon" href="../pokellect-icon.png">
+<style>
+  :root {
+    --bg: #E3DFDE; --card: #F1EFEE; --text: #1F1A38; --muted: #5A5570;
+    --navy: #1F1A38; --accent: #2274A5; --owned: #5B7553; --owned-text: #3F5A38;
+    --wanted: #A77464; --wanted-line: #8A5546; --line: #C9C3C6; --field: #6B6680;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg);
+    padding: calc(env(safe-area-inset-top) + 10px) 12px 8px; border-bottom: 1px solid var(--line); }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 8px; }
+  .top h1 { flex: 1; text-align: center; margin: 0; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill { border: 1px solid var(--field); background: transparent; color: var(--muted);
+    border-radius: 999px; padding: 6px 12px; font-size: 13px; text-decoration: none; min-width: 74px; text-align: center; }
+  .spacer { min-width: 74px; }
+  .searchbox { position: relative; }
+  .search { width: 100%; padding: 11px 46px 11px 14px; border-radius: 12px; border: 1px solid var(--field);
+    background: var(--card); color: var(--text); font-size: 16px; }
+  .search:focus { outline: 2px solid var(--accent); }
+  .search::-webkit-search-cancel-button, .search::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+  .clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px;
+    border: 0; border-radius: 50%; background: var(--line); color: var(--text); display: grid; place-items: center; padding: 0; }
+  .clear[hidden] { display: none; }
+  .clear svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+  .chips { display: flex; gap: 8px; margin-top: 8px; overflow-x: auto; padding-bottom: 2px; }
+  .chips[hidden] { display: none; }
+  .chip { flex: none; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--field);
+    background: transparent; color: var(--muted); font-size: 14px; }
+  .chip.on { background: var(--navy); color: var(--bg); border-color: var(--navy); font-weight: 600; }
+  .stats { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+  main { padding: 12px 12px calc(env(safe-area-inset-bottom) + 24px); }
+  .msg { text-align: center; color: var(--muted); padding: 40px 16px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  @media (min-width: 600px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+  /* Sets */
+  .set { display: block; width: 100%; text-align: center; background: var(--card); color: inherit; border: 2px solid var(--line);
+    border-radius: 16px; padding: 14px 10px 12px; }
+  .set:active { border-color: var(--accent); }
+  .set.done { border-color: var(--owned); }
+  .logo { height: 56px; display: grid; place-items: center; margin-bottom: 8px; }
+  .logo img { max-width: 100%; max-height: 56px; object-fit: contain; }
+  .set b { display: block; font-size: 15px; }
+  .set small { color: var(--muted); font-size: 12px; }
+  .bar { height: 6px; border-radius: 999px; background: var(--line); margin-top: 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--owned); }
+
+  /* Cards */
+  .card { background: var(--card); border-radius: 14px; overflow: hidden; border: 2px solid var(--line); }
+  .card.owned { border-color: var(--owned); }
+  .card.wanted { border-color: var(--wanted-line); }
+  .pic { position: relative; aspect-ratio: 5 / 7; background: #1f1a3812; display: grid; place-items: center; text-align: center; }
+  .pic img { width: 100%; height: 100%; object-fit: contain; }
+  .pic .noimg { color: var(--muted); font-size: 13px; padding: 8px; }
+  .card:not(.owned) .pic img { opacity: .55; }
+  .act { position: absolute; top: 6px; width: 42px; height: 42px; border-radius: 50%; border: 0; padding: 0;
+    background: rgba(31,26,56,.78); color: #fff; display: grid; place-items: center; }
+  .act.heart { left: 6px; } .act.check { right: 6px; }
+  .act svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .act.check svg { stroke-width: 3; }
+  .act.heart.on { background: var(--wanted-line); }
+  .act.heart.on svg { fill: currentColor; }
+  .act.check.on { background: var(--owned); color: #fff; }
+  .info { padding: 8px 10px 10px; }
+  .info b { display: block; font-size: 14px; }
+  .info small { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="top">
+    <a id="backhome" class="pill" href="../index.html">‹ MyCo</a>
+    <button id="backsets" class="pill" type="button" hidden>‹ Sets</button>
+    <h1 id="title">Pokellect</h1>
+    <span class="spacer"></span>
+  </div>
+  <div class="searchbox">
+    <input id="q" class="search" type="search" placeholder="Search sets" autocomplete="off">
+    <button id="clear" class="clear" type="button" aria-label="Clear search" hidden>
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="chips" id="chips" hidden>
+    <button class="chip on" data-f="all">All</button>
+    <button class="chip" data-f="owned">Owned</button>
+    <button class="chip" data-f="missing">Missing</button>
+    <button class="chip" data-f="wanted">Wanted</button>
+  </div>
+  <p class="stats" id="stats"></p>
+</header>
+<main id="main"><div class="msg">Loading…</div></main>
+
+<script src="../config.js"></script>
+<script src="../common.js"></script>
+<script>
+// Sign-in is handled by MyCo (../common.js). If nobody is signed in, go to the MyCo sign-in screen.
+if (!MyCo.session) location.replace('../index.html');
+MyCo.onSignedOut(() => location.replace('../index.html'));
+
+const TCG = 'https://api.tcgdex.net/v2/en';
+const api = MyCo.api;
+const S = () => MyCo.session;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const VIEW_KEY = 'pokellect_view';
+
+let sets = [];                 // [{id,name,logo,total}]
+let cur = null;                // {id,name,cards:[{id,localId,name,image}]}
+let owned = new Map();         // card_id -> {status,set_id}
+let setId = '', filter = 'all', query = '';
+let saves = 0, lastLoad = 0, pendingReload = false;
+
+// Offline copy of the person's marks: the key ends with the person's id so MyCo clears it on sign out.
+const cacheKey = () => 'pokellect_owned_v1_' + S().user.id;
+const setsKey = 'pokellect_sets_v1';
+const setCacheKey = id => 'pokellect_set_v1_' + id;
+
+async function tcg(path) {
+  const r = await fetch(TCG + path);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+const getCache = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+const putCache = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+// ---------- Data ----------
+async function loadSets() {
+  try {
+    const list = await tcg('/sets');
+    sets = list.map(s => ({ id: s.id, name: s.name, logo: s.logo || '', total: s.cardCount?.total || s.cardCount?.official || 0 })).reverse();
+    putCache(setsKey, sets);
+  } catch { sets = getCache(setsKey) || sets; }
+}
+
+async function loadCurrentSet(silent) {
+  if (!setId) { cur = null; return; }
+  try {
+    const d = await tcg('/sets/' + encodeURIComponent(setId));
+    cur = { id: d.id, name: d.name, cards: (d.cards || []).map(c => ({ id: c.id, localId: c.localId, name: c.name, image: c.image || '' })) };
+    putCache(setCacheKey(setId), cur);
+  } catch {
+    if (silent && cur && cur.id === setId) return;
+    cur = getCache(setCacheKey(setId));
+  }
+}
+
+async function loadOwned() {
+  if (!S()) return;
+  try {
+    const all = [];
+    for (let from = 0; ; from += 1000) {          // the database returns at most 1000 rows at a time
+      const r = await api('pokellect_owned?select=card_id,set_id,status&order=card_id.asc',
+        { headers: { 'Range-Unit': 'items', Range: `${from}-${from + 999}` } });
+      if (!r.ok) throw new Error(r.status);
+      const page = await r.json();
+      all.push(...page);
+      if (page.length < 1000) break;
+    }
+    owned = new Map(all.map(x => [x.card_id, { status: x.status, set_id: x.set_id }]));
+    putCache(cacheKey(), all);
+  } catch {
+    if (!S()) return;
+    const c = getCache(cacheKey());
+    if (c && !owned.size) owned = new Map(c.map(x => [x.card_id, { status: x.status, set_id: x.set_id }]));
+  }
+}
+
+const ownedIn = id => { let n = 0; for (const v of owned.values()) if (v.set_id === id && v.status === 'owned') n++; return n; };
+
+// ---------- Screens ----------
+function render() {
+  const inSet = !!setId;
+  $('backhome').hidden = inSet; $('backsets').hidden = !inSet;
+  $('chips').hidden = !inSet;
+  $('q').placeholder = inSet ? 'Search cards in this set' : 'Search sets';
+  $('title').textContent = inSet ? (cur?.name || setId) : 'Pokellect';
+  inSet ? renderSet() : renderSets();
+}
+
+function renderSets() {
+  const q = query.trim().toLowerCase();
+  const list = sets.filter(s => !q || s.name.toLowerCase().includes(q));
+  let have = 0; for (const v of owned.values()) if (v.status === 'owned') have++;
+  $('stats').textContent = `${have} cards owned`;
+  if (!sets.length) { $('main').innerHTML = '<div class="msg">Could not load the sets. Check your connection.</div>'; return; }
+  if (!list.length) { $('main').innerHTML = '<div class="msg">No sets match.</div>'; return; }
+  $('main').innerHTML = '<div class="grid">' + list.map(s => {
+    const n = ownedIn(s.id), pct = s.total ? Math.min(100, Math.round(n / s.total * 100)) : 0;
+    return `<button class="set ${s.total && n >= s.total ? 'done' : ''}" data-set="${esc(s.id)}">
+      <div class="logo">${s.logo ? `<img loading="lazy" src="${esc(s.logo)}.png" alt="" onerror="this.remove()">` : ''}</div>
+      <b>${esc(s.name)}</b><small>${n} / ${s.total}</small><div class="bar"><i style="width:${pct}%"></i></div></button>`;
+  }).join('') + '</div>';
+}
+
+function visibleCards() {
+  const q = query.trim().toLowerCase();
+  return (cur?.cards || []).filter(c => {
+    if (q && !(c.name.toLowerCase().includes(q) || String(c.localId).toLowerCase() === q)) return false;
+    const st = owned.get(c.id)?.status;
+    if (filter === 'owned') return st === 'owned';
+    if (filter === 'missing') return st !== 'owned';
+    if (filter === 'wanted') return st === 'wanted';
+    return true;
+  });
+}
+
+function renderSet() {
+  if (!cur) { $('main').innerHTML = '<div class="msg">Could not load this set. Check your connection.</div>'; $('stats').textContent = ''; return; }
+  const have = cur.cards.filter(c => owned.get(c.id)?.status === 'owned').length;
+  $('stats').textContent = `${have} of ${cur.cards.length} cards owned`;
+  const list = visibleCards();
+  if (!list.length) { $('main').innerHTML = '<div class="msg">No cards match.</div>'; return; }
+  $('main').innerHTML = '<div class="grid">' + list.map(c => {
+    const st = owned.get(c.id)?.status || '';
+    return `<div class="card ${st}" data-id="${esc(c.id)}">
+      <div class="pic">${c.image ? `<img loading="lazy" src="${esc(c.image)}/low.webp" alt="${esc(c.name)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'noimg',textContent:'${esc(c.name).replace(/'/g, '')}'}))">` : `<span class="noimg">${esc(c.name)}</span>`}
+        ${st !== 'owned' ? `<button class="act heart ${st === 'wanted' ? 'on' : ''}" data-a="wanted" aria-label="Want ${esc(c.name)}" aria-pressed="${st === 'wanted'}"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 6.5 5.5 5.5 0 0 1 21.5 12c-2.5 4.4-9.5 9-9.5 9z"/></svg></button>` : ''}
+        <button class="act check ${st === 'owned' ? 'on' : ''}" data-a="owned" aria-label="Own ${esc(c.name)}" aria-pressed="${st === 'owned'}"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+      </div>
+      <div class="info"><b>${esc(c.name)}</b><small>#${esc(c.localId)}</small></div></div>`;
+  }).join('') + '</div>';
+}
+
+// ---------- Saving ----------
+async function setStatus(card, status) {
+  const before = owned.get(card.id);
+  if (status === 'none') owned.delete(card.id); else owned.set(card.id, { status, set_id: setId });
+  render();
+  saves++;
+  try {
+    let r;
+    if (status === 'none') r = await api(`pokellect_owned?card_id=eq.${encodeURIComponent(card.id)}`, { method: 'DELETE' });
+    else r = await api('pokellect_owned', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
+      body: JSON.stringify({ card_id: card.id, set_id: setId, status }) });
+    if (!r.ok) throw new Error(r.status);
+    putCache(cacheKey(), [...owned].map(([card_id, v]) => ({ card_id, set_id: v.set_id, status: v.status })));
+  } catch {
+    if (S()) { before ? owned.set(card.id, before) : owned.delete(card.id); render(); alert('Could not save. Check your connection and try again.'); }
+  } finally { saves--; if (!saves && pendingReload) location.reload(); }
+}
+
+// ---------- Navigation ----------
+async function go() {
+  setId = decodeURIComponent(location.hash.slice(1));
+  query = ''; $('q').value = ''; $('clear').hidden = true; filter = 'all';
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.f === 'all'));
+  if (setId) { cur = getCache(setCacheKey(setId)); render(); await loadCurrentSet(); }
+  render(); window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', go);
+$('backsets').addEventListener('click', () => { location.hash = ''; history.replaceState(null, '', location.pathname); go(); });
+
+// ---------- Refresh whenever the app is opened or comes back to the front ----------
+async function refresh(force) {
+  if (!S() || saves > 0 || (!force && Date.now() - lastLoad < 3000)) return;
+  lastLoad = Date.now();
+  await Promise.all([loadOwned(), loadSets(), loadCurrentSet(true)]);
+  if (S()) render();
+  MyCo.checkUpdate();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+window.addEventListener('pageshow', e => { if (e.persisted) refresh(); });
+window.addEventListener('online', refresh);
+
+function saveView() { try { sessionStorage.setItem(VIEW_KEY, JSON.stringify({ query, filter })); } catch {} }
+
+$('q').addEventListener('input', e => { query = e.target.value; $('clear').hidden = !query; saveView(); render(); });
+$('clear').addEventListener('click', () => { $('q').value = ''; query = ''; $('clear').hidden = true; saveView(); render(); $('q').focus(); });
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  filter = b.dataset.f; saveView();
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b));
+  render();
+});
+$('main').addEventListener('click', e => {
+  const s = e.target.closest('[data-set]');
+  if (s) { location.hash = encodeURIComponent(s.dataset.set); return; }
+  const btn = e.target.closest('.act'); if (!btn) return;
+  const card = cur?.cards.find(c => c.id === btn.closest('.card').dataset.id); if (!card) return;
+  const want = btn.dataset.a;
+  setStatus(card, owned.get(card.id)?.status === want ? 'none' : want);
+});
+
+// A newer version of MyCo was installed: reload once to use it, without cutting off a save.
+MyCo.registerSW('../sw.js', { onNewVersion: () => {
+  saveView();
+  if (saves > 0) { pendingReload = true; return; }
+  location.reload();
+} });
+
+(async function start() {
+  const c = getCache(cacheKey()); if (c && S()) owned = new Map(c.map(x => [x.card_id, { status: x.status, set_id: x.set_id }]));
+  sets = getCache(setsKey) || [];
+  await go();
+  await refresh(true);
+})();
+</script>
+</body>
+</html>

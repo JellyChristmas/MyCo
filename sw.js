@@ -1,12 +1,13 @@
-// Caches the MyCo app files and figure pictures so MyCo opens fast and works offline.
+// Caches the MyCo app files and pictures so MyCo opens fast and works offline.
 // App files are network-first, so a new version shows up as soon as you open the app online.
-// To release a change to this file or force everyone onto a new version, bump SHELL (for example v1 -> v2).
-const SHELL = 'myco-shell-v2';
+// To release a change to this file or force everyone onto a new version, bump SHELL (for example v2 -> v3).
+const SHELL = 'myco-shell-v3';
 const IMAGES = 'myco-images-v1';
 const FILES = [
   './', './index.html', './common.js', './config.js', './manifest.webmanifest',
   './myco-logo.png', './myco-icon.png', './mb-collect-icon.png', './pokellect-icon.png',
   './mb-collect/', './mb-collect/index.html',
+  './pokellect/', './pokellect/index.html',
 ];
 
 self.addEventListener('install', e => {
@@ -27,13 +28,13 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
 
-  // Pictures from your own storage: cache first.
-  if (url.pathname.includes('/storage/v1/object/public/')) {
+  // Pictures from your own storage and Pokemon card pictures: cache first.
+  if (url.pathname.includes('/storage/v1/object/public/') || url.hostname === 'assets.tcgdex.net') {
     e.respondWith(caches.open(IMAGES).then(async c => {
       const hit = await c.match(e.request);
       if (hit) return hit;
       const res = await fetch(e.request);
-      if (res.ok) c.put(e.request, res.clone());
+      if (res.ok || res.type === 'opaque') c.put(e.request, res.clone());
       return res;
     }));
     return;
