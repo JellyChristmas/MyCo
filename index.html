@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MyCo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f1b2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MyCo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="myco-icon-192.png">
+<link rel="icon" href="myco-icon-192.png">
+<style>
+  :root {
+    --bg: #1f1b2e; --card: #2b2640; --text: #f3eefb; --muted: #a79fc0;
+    --accent: #f4a6b8; --owned: #6fd3a0; --wanted: #ff6b8b; --line: #3a3453;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .signout { border: 1px solid var(--line); background: transparent; color: var(--muted);
+    border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+
+  /* Sign-in screen */
+  #auth, #home { display: none; }
+  body:not(.authed) #auth { display: block; }
+  body.authed #home { display: block; }
+  #auth { min-height: 100vh; padding: calc(env(safe-area-inset-top) + 48px) 20px 24px; max-width: 420px; margin: 0 auto; }
+  #auth .logo { width: 72px; height: 72px; border-radius: 16px; display: block; margin: 0 0 14px; }
+  #auth h1 { font-size: 26px; margin: 0 0 4px; }
+  #auth p.sub { color: var(--muted); margin: 0 0 20px; }
+  #auth label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  #auth input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); font-size: 16px; }
+  #auth input:focus { outline: 2px solid var(--accent); }
+  .btn { width: 100%; margin-top: 14px; padding: 13px; border-radius: 12px; border: 1px solid var(--accent);
+    font-size: 16px; font-weight: 600; background: var(--accent); color: #1f1b2e; }
+  .btn:disabled { opacity: .5; }
+  #authmsg { min-height: 22px; margin-top: 14px; font-size: 14px; color: var(--wanted); }
+
+  /* App picker */
+  #home { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 24px); }
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  .top h1 { margin: 0; font-size: 22px; }
+  .hello { color: var(--muted); font-size: 14px; margin: 2px 0 18px; }
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .tile { display: block; text-decoration: none; color: inherit; background: var(--card); border: 2px solid transparent;
+    border-radius: 18px; padding: 16px 14px 14px; text-align: center; position: relative; }
+  a.tile:active { border-color: var(--accent); }
+  .tile img { width: 84px; height: 84px; border-radius: 18px; display: block; margin: 0 auto 10px; }
+  .tile b { display: block; font-size: 16px; }
+  .tile small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .tile.soon { opacity: .55; }
+  .tile .soonbadge { position: absolute; top: 10px; right: 10px; font-size: 11px; font-weight: 700; padding: 3px 8px;
+    border-radius: 999px; background: var(--accent); color: #1f1b2e; }
+</style>
+</head>
+<body>
+
+<section id="auth">
+  <img class="logo" src="myco-icon-192.png" alt="">
+  <h1>MyCo</h1>
+  <p class="sub">Sign in with your username and PIN.</p>
+  <form id="authform">
+    <label for="username">Username</label>
+    <input id="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" required>
+    <label for="pin">PIN (4 to 8 digits)</label>
+    <input id="pin" type="password" autocomplete="current-password" inputmode="numeric" pattern="[0-9]*" maxlength="8" required>
+    <button id="signin" class="btn" type="submit">Sign in</button>
+  </form>
+  <div id="authmsg" role="status"></div>
+</section>
+
+<section id="home">
+  <div class="top">
+    <h1>MyCo</h1>
+    <button id="signout" class="signout" type="button">Sign out</button>
+  </div>
+  <p class="hello" id="hello"></p>
+  <div class="tiles" id="tiles"></div>
+</section>
+
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// Add a new app here: one line. Set ready:true and href once it is built.
+const APPS = [
+  { name: 'MB Collect', desc: 'Figures', icon: 'mbcollect-icon-192.png', href: 'mb-collect/index.html', ready: true },
+  { name: 'Pokellect',  desc: 'Pokémon cards', icon: 'pokellect-icon-192.png', href: '', ready: false },
+];
+
+function renderTiles() {
+  $('tiles').innerHTML = APPS.map(a => {
+    const inner = `<img src="${a.icon}" alt=""><b>${esc(a.name)}</b><small>${esc(a.desc)}</small>`;
+    return a.ready
+      ? `<a class="tile" href="${a.href}">${inner}</a>`
+      : `<div class="tile soon" aria-disabled="true"><span class="soonbadge">Soon</span>${inner}</div>`;
+  }).join('');
+}
+
+function show() {
+  const s = MyCo.session;
+  document.body.classList.toggle('authed', !!s);
+  if (s) $('hello').textContent = 'Hi, ' + (s.user.name || '');
+  else $('pin').value = '';
+}
+
+$('authform').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('signin').disabled = true; $('authmsg').textContent = '';
+  try { await MyCo.signIn($('username').value, $('pin').value); $('pin').value = ''; show(); }
+  catch (err) { $('authmsg').textContent = err.message; }
+  finally { $('signin').disabled = false; }
+});
+$('signout').addEventListener('click', () => MyCo.signOut());
+MyCo.onSignedOut(show);
+
+// Refresh whenever MyCo is opened or comes back to the front: check the sign-in and look for a new version.
+function refresh() { if (MyCo.session) MyCo.token(); MyCo.checkUpdate(); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+window.addEventListener('pageshow', e => { if (e.persisted) { show(); refresh(); } });
+window.addEventListener('online', refresh);
+
+// A new version was installed: reload to use it, unless someone is in the middle of signing in.
+MyCo.registerSW('sw.js', { onNewVersion: () => {
+  if (!MyCo.session && ($('username').value || $('pin').value)) return; // applies on next open
+  location.reload();
+} });
+
+renderTiles();
+show();
+</script>
+</body>
+</html>
