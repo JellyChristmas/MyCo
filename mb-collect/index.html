@@ -4,18 +4,22 @@
 <meta charset="utf-8">
 <title>MB Collect</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1f1b2e">
+<meta name="theme-color" content="#E3DFDE">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyCo">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="../manifest.webmanifest">
-<link rel="apple-touch-icon" href="../myco-icon-192.png">
-<link rel="icon" href="../mbcollect-icon-192.png">
+<link rel="apple-touch-icon" href="../myco-logo.png">
+<link rel="icon" href="../mb-collect-icon.png">
 <style>
   :root {
-    --bg: #1f1b2e; --card: #2b2640; --text: #f3eefb; --muted: #a79fc0;
-    --accent: #f4a6b8; --owned: #6fd3a0; --wanted: #ff6b8b; --line: #3a3453;
+    /* Palette: 1 #E3DFDE (primary), 2 #A77464, 3 #1F1A38, 4 #5B7553, 5 #2274A5. Darker/lighter shades only where contrast needs them. */
+    --bg: #E3DFDE; --card: #F1EFEE; --text: #1F1A38; --muted: #5A5570;
+    --navy: #1F1A38; --accent: #2274A5; --accent-text: #195F89;
+    --owned: #5B7553; --owned-text: #3F5A38;
+    --wanted: #A77464; --wanted-line: #8A5546; --wanted-text: #7D4A3A;
+    --line: #C9C3C6; --field: #6B6680;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
@@ -25,9 +29,9 @@
   .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 8px; }
   .top h1 { flex: 1; text-align: center; }
   h1 { margin: 0; font-size: 20px; }
-  .signout { border: 1px solid var(--line); background: transparent; color: var(--muted);
+  .signout { border: 1px solid var(--field); background: transparent; color: var(--muted);
     border-radius: 999px; padding: 6px 12px; font-size: 13px; text-decoration: none; }
-  .search { width: 100%; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line);
+  .search { width: 100%; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--field);
     background: var(--card); color: var(--text); font-size: 16px; }
   .search:focus { outline: 2px solid var(--accent); }
   .searchbox { position: relative; }
@@ -39,43 +43,43 @@
   .clear[hidden] { display: none; }
   .clear svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
   .chips { display: flex; gap: 8px; margin-top: 8px; overflow-x: auto; padding-bottom: 2px; }
-  .chip { flex: none; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line);
+  .chip { flex: none; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--field);
     background: transparent; color: var(--muted); font-size: 14px; }
-  .chip.on { background: var(--accent); color: #1f1b2e; border-color: var(--accent); font-weight: 600; }
+  .chip.on { background: var(--navy); color: var(--bg); border-color: var(--navy); font-weight: 600; }
   .stats { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
   main { padding: 12px 12px calc(env(safe-area-inset-bottom) + 24px); }
   .group { margin: 4px 0 18px; }
   .group h2 { font-size: 15px; margin: 6px 2px 8px; display: flex; justify-content: space-between; align-items: baseline; }
   .group h2 span { font-weight: 400; font-size: 13px; color: var(--muted); }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .card { background: var(--card); border-radius: 14px; overflow: hidden; border: 2px solid transparent;
+  .card { background: var(--card); border-radius: 14px; overflow: hidden; border: 2px solid var(--line);
     padding: 0; color: inherit; }
   .card.owned { border-color: var(--owned); }
-  .card.wanted { border-color: var(--wanted); }
-  .pic { position: relative; aspect-ratio: 1 / 1; background: #fff1; display: grid; place-items: center; }
+  .card.wanted { border-color: var(--wanted-line); }
+  .pic { position: relative; aspect-ratio: 1 / 1; background: rgba(31,26,56,.04); display: grid; place-items: center; }
   .pic img { width: 100%; height: 100%; object-fit: contain; }
   .pic .noimg { color: var(--muted); font-size: 13px; }
   .badge { position: absolute; bottom: 6px; left: 6px; font-size: 11px; font-weight: 700; padding: 3px 8px;
-    border-radius: 999px; background: var(--accent); color: #1f1b2e; }
+    border-radius: 999px; background: var(--navy); color: var(--bg); }
   .act { position: absolute; top: 6px; width: 42px; height: 42px; border-radius: 50%; border: 0; padding: 0;
-    background: rgba(31,27,46,.72); color: #fff; display: grid; place-items: center; cursor: pointer; }
+    background: var(--navy); color: var(--bg); display: grid; place-items: center; cursor: pointer; }
   .act.heart { left: 6px; } .act.check { right: 6px; }
   .act svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2;
     stroke-linecap: round; stroke-linejoin: round; }
   .act.check svg { stroke-width: 3; }
-  .act.heart.on { background: var(--wanted); color: #fff; }
+  .act.heart.on { background: var(--wanted); color: var(--navy); }
   .act.heart.on svg { fill: currentColor; }
-  .act.check.on { background: var(--owned); color: #0d2a1b; }
+  .act.check.on { background: var(--owned); color: #fff; }
   .info { padding: 8px 10px 10px; }
   .info b { display: block; font-size: 15px; }
   .info small { color: var(--muted); font-size: 12px; }
   .msg { text-align: center; color: var(--muted); padding: 40px 16px; }
 
   .who { margin-top: 4px; font-size: 12px; line-height: 1.3; }
-  .who.w { color: var(--wanted); } .who.o { color: var(--owned); }
+  .who.w { color: var(--wanted-text); } .who.o { color: var(--owned-text); }
   .chip.person { margin-top: 8px; }
   .chip.person[hidden] { display: none; }
-  #sheet { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; }
+  #sheet { position: fixed; inset: 0; z-index: 20; background: rgba(31,26,56,.55); display: flex; align-items: flex-end; }
   #sheet[hidden] { display: none; }
   .sheetbox { width: 100%; max-width: 520px; margin: 0 auto; background: var(--card); border-radius: 18px 18px 0 0;
     padding: 16px 16px calc(env(safe-area-inset-bottom) + 20px); max-height: 85vh; overflow-y: auto; }
@@ -84,12 +88,12 @@
   .sheetbox h3 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 18px 0 6px; text-transform: uppercase; letter-spacing: .04em; }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
   .row input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--accent); flex: none; }
-  .mini { border: 1px solid var(--accent); background: transparent; color: var(--accent); border-radius: 999px; padding: 6px 12px; font-size: 13px; margin-left: 6px; }
-  .mini:disabled { border-color: var(--line); color: var(--muted); }
+  .mini { border: 1px solid var(--accent-text); background: transparent; color: var(--accent-text); border-radius: 999px; padding: 6px 12px; font-size: 13px; margin-left: 6px; }
+  .mini:disabled { border-color: var(--field); color: var(--muted); }
   .hint { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
-  .btn { width: 100%; margin-top: 14px; padding: 13px; border-radius: 12px; border: 1px solid var(--accent);
-    font-size: 16px; font-weight: 600; background: var(--accent); color: #1f1b2e; }
-  .btn.alt { background: transparent; color: var(--accent); margin-top: 10px; }
+  .btn { width: 100%; margin-top: 14px; padding: 13px; border-radius: 12px; border: 1px solid var(--navy);
+    font-size: 16px; font-weight: 600; background: var(--navy); color: var(--bg); }
+  .btn.alt { background: transparent; color: var(--navy); margin-top: 10px; }
 </style>
 </head>
 <body>
