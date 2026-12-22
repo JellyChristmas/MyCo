@@ -21,7 +21,7 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
     font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  header { position: sticky; top: 0; z-index: 5; background: var(--bg);
+  header { position: -webkit-sticky; position: sticky; top: 0; z-index: 5; background: var(--bg);
     padding: calc(env(safe-area-inset-top) + 10px) 12px 8px; border-bottom: 1px solid var(--line); }
   .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 8px; }
   .top h1 { flex: 1; text-align: center; margin: 0; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -42,9 +42,11 @@
   .chip { flex: none; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--field);
     background: transparent; color: var(--muted); font-size: 14px; }
   .chip.on { background: var(--navy); color: var(--bg); border-color: var(--navy); font-weight: 600; }
-  .stats { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+  .stats { margin: 8px 0 0; font-size: 13px; color: var(--muted); font-weight: 600; }
   main { padding: 12px 12px calc(env(safe-area-inset-bottom) + 24px); }
   .msg { text-align: center; color: var(--muted); padding: 40px 16px; }
+  .sec { font-size: 15px; margin: 6px 2px 8px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 8px 2px 14px; }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   @media (min-width: 600px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
@@ -187,9 +189,10 @@ function render() {
   const inSet = !!setId;
   $('backhome').hidden = inSet; $('backsets').hidden = !inSet;
   $('chips').hidden = !inSet;
-  $('q').placeholder = inSet ? 'Search cards in this set' : 'Search sets';
+  $('q').placeholder = inSet ? 'Search this set by name or number' : 'Search sets, Pokémon or card number';
   $('title').textContent = inSet ? (cur?.name || setId) : 'Pokellect';
   inSet ? renderSet() : renderSets();
+  watchMore();
 }
 
 // Set picture: TCGdex logo, then TCGdex symbol, then pokemontcg.io's logo; if none loads, only the name shows.
@@ -209,8 +212,21 @@ function renderSets() {
   let have = 0; for (const v of owned.values()) if (v.status === 'owned') have++;
   $('stats').textContent = `${have} cards owned`;
   if (!sets.length) { $('main').innerHTML = '<div class="msg">Could not load the sets. Check your connection.</div>'; return; }
-  if (!list.length) { $('main').innerHTML = '<div class="msg">No sets match.</div>'; return; }
-  $('main').innerHTML = '<div class="grid">' + list.map(s => {
+  if (!list.length && !(results && query.trim())) { $('main').innerHTML = '<div class="msg">No sets match.</div>'; return; }
+  let cardsHtml = '';
+  // The count lives in the frozen header, so it stays visible while you scroll.
+  if (results && query.trim() && !results.loading && !results.error && results.total)
+    $('stats').textContent = `Showing ${Math.min(results.shown, results.total)} out of ${results.total} cards`;
+  if (results && query.trim()) {
+    cardsHtml = '<h2 class="sec">Cards</h2>' + (results.loading ? '<div class="msg">Searching…</div>'
+      : results.error ? '<div class="msg">Could not search. Check your connection.</div>'
+      : !results.cards.length ? '<div class="msg">No cards match.</div>'
+      : '<div class="grid">' + results.cards.slice(0, results.shown).map(c => cardTile(c, true)).join('') + '</div>'
+        + (results.shown < results.total ? '<div id="more" class="msg">Loading more…</div>' : ''));
+    if (list.length) cardsHtml += '<h2 class="sec">Sets</h2>';
+  }
+  if (cardsHtml && !list.length) { $('main').innerHTML = cardsHtml; return; }
+  $('main').innerHTML = cardsHtml + '<div class="grid">' + list.map(s => {
     const n = ownedIn(s.id), pct = s.total ? Math.min(100, Math.round(n / s.total * 100)) : 0;
     return `<button class="set ${s.total && n >= s.total ? 'done' : ''}" data-set="${esc(s.id)}">
       <div class="logo">${logoImg(s)}</div>
@@ -218,10 +234,21 @@ function renderSets() {
   }).join('') + '</div>';
 }
 
+// Search words: a number ("5", "#5") matches only card number 5 (005 also counts); other words match the card name.
+function parseQuery(q) {
+  const toks = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const nums = toks.filter(t => /^#?\d+$/.test(t)).map(t => Number(t.replace('#', '')));
+  const words = toks.filter(t => !/^#?\d+$/.test(t)).join(' ');
+  return { words, num: nums.length ? nums[0] : null };
+}
+const numberIs = (localId, n) => /^0*\d+$/.test(String(localId)) && Number(localId) === n;
+const matches = (c, pq) => (!pq.words || c.name.toLowerCase().includes(pq.words)) && (pq.num === null || numberIs(c.localId, pq.num));
+const setOf = c => c.setId || c.id.slice(0, c.id.length - String(c.localId).length - 1);
+
 function visibleCards() {
-  const q = query.trim().toLowerCase();
+  const pq = parseQuery(query);
   return (cur?.cards || []).filter(c => {
-    if (q && !(c.name.toLowerCase().includes(q) || String(c.localId).toLowerCase() === q)) return false;
+    if ((pq.words || pq.num !== null) && !matches(c, pq)) return false;
     const st = owned.get(c.id)?.status;
     if (filter === 'owned') return st === 'owned';
     if (filter === 'missing') return st !== 'owned';
@@ -230,27 +257,66 @@ function visibleCards() {
   });
 }
 
+function cardTile(c, showSet) {
+  const st = owned.get(c.id)?.status || '';
+  const sub = showSet ? `${esc(sets.find(s => s.id === setOf(c))?.name || setOf(c))} · #${esc(c.localId)}` : `#${esc(c.localId)}`;
+  return `<div class="card ${st}" data-id="${esc(c.id)}">
+    <div class="pic">${c.image ? `<img loading="lazy" src="${esc(c.image)}/low.webp" alt="${esc(c.name)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'noimg',textContent:'${esc(c.name).replace(/'/g, '')}'}))">` : `<span class="noimg">${esc(c.name)}</span>`}
+      ${st !== 'owned' ? `<button class="act heart ${st === 'wanted' ? 'on' : ''}" data-a="wanted" aria-label="Want ${esc(c.name)}" aria-pressed="${st === 'wanted'}"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 6.5 5.5 5.5 0 0 1 21.5 12c-2.5 4.4-9.5 9-9.5 9z"/></svg></button>` : ''}
+      <button class="act check ${st === 'owned' ? 'on' : ''}" data-a="owned" aria-label="Own ${esc(c.name)}" aria-pressed="${st === 'owned'}"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+    </div>
+    <div class="info"><b>${esc(c.name)}</b><small>${sub}</small></div></div>`;
+}
+
 function renderSet() {
   if (!cur) { $('main').innerHTML = '<div class="msg">Could not load this set. Check your connection.</div>'; $('stats').textContent = ''; return; }
   const have = cur.cards.filter(c => owned.get(c.id)?.status === 'owned').length;
   $('stats').textContent = `${have} of ${cur.cards.length} cards owned`;
   const list = visibleCards();
   if (!list.length) { $('main').innerHTML = '<div class="msg">No cards match.</div>'; return; }
-  $('main').innerHTML = '<div class="grid">' + list.map(c => {
-    const st = owned.get(c.id)?.status || '';
-    return `<div class="card ${st}" data-id="${esc(c.id)}">
-      <div class="pic">${c.image ? `<img loading="lazy" src="${esc(c.image)}/low.webp" alt="${esc(c.name)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'noimg',textContent:'${esc(c.name).replace(/'/g, '')}'}))">` : `<span class="noimg">${esc(c.name)}</span>`}
-        ${st !== 'owned' ? `<button class="act heart ${st === 'wanted' ? 'on' : ''}" data-a="wanted" aria-label="Want ${esc(c.name)}" aria-pressed="${st === 'wanted'}"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 6.5 5.5 5.5 0 0 1 21.5 12c-2.5 4.4-9.5 9-9.5 9z"/></svg></button>` : ''}
-        <button class="act check ${st === 'owned' ? 'on' : ''}" data-a="owned" aria-label="Own ${esc(c.name)}" aria-pressed="${st === 'owned'}"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
-      </div>
-      <div class="info"><b>${esc(c.name)}</b><small>#${esc(c.localId)}</small></div></div>`;
-  }).join('') + '</div>';
+  $('main').innerHTML = '<div class="grid">' + list.map(c => cardTile(c, false)).join('') + '</div>';
 }
+
+// ---------- Search across all sets ----------
+const PAGE = 50;          // cards shown at first, then 50 more each time you scroll to the bottom
+let moreObs = null;
+let results = null, searchSeq = 0, searchTimer = 0;
+async function runSearch() {
+  const q = query.trim(), pq = parseQuery(q), seq = ++searchSeq;
+  if (!q || setId || (!pq.words && pq.num === null)) { results = null; render(); return; }
+  results = { q, cards: [], total: 0, loading: true, error: false }; render();
+  try {
+    let list;
+    if (pq.words) list = await tcg('/cards?name=' + encodeURIComponent(pq.words));
+    else {
+      const n = String(pq.num);
+      const parts = await Promise.all([n, n.padStart(2, '0'), n.padStart(3, '0')].filter((v, i, a) => a.indexOf(v) === i)
+        .map(v => tcg('/cards?localId=eq:' + encodeURIComponent(v)).catch(() => [])));
+      list = parts.flat();
+    }
+    if (seq !== searchSeq) return;
+    const seen = new Set();
+    const all = list.filter(c => matches(c, pq) && !seen.has(c.id) && seen.add(c.id));
+    results = { q, cards: all, total: all.length, shown: PAGE, loading: false, error: false };
+  } catch { if (seq !== searchSeq) return; results = { q, cards: [], total: 0, loading: false, error: true }; }
+  render();
+}
+// When the bottom of the results comes into view, show 50 more.
+function watchMore() {
+  if (moreObs) { moreObs.disconnect(); moreObs = null; }
+  const el = $('more'); if (!el || !('IntersectionObserver' in window)) return;
+  moreObs = new IntersectionObserver(es => {
+    if (!es.some(e => e.isIntersecting) || !results || results.shown >= results.total) return;
+    results.shown += PAGE; render();
+  }, { rootMargin: '600px' });
+  moreObs.observe(el);
+}
+function searchSoon() { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 350); }
 
 // ---------- Saving ----------
 async function setStatus(card, status) {
   const before = owned.get(card.id);
-  if (status === 'none') owned.delete(card.id); else owned.set(card.id, { status, set_id: setId });
+  if (status === 'none') owned.delete(card.id); else owned.set(card.id, { status, set_id: setOf(card) });
   render();
   saves++;
   try {
@@ -258,7 +324,7 @@ async function setStatus(card, status) {
     if (status === 'none') r = await api(`pokellect_owned?card_id=eq.${encodeURIComponent(card.id)}`, { method: 'DELETE' });
     else r = await api('pokellect_owned', { method: 'POST',
       headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
-      body: JSON.stringify({ card_id: card.id, set_id: setId, status }) });
+      body: JSON.stringify({ card_id: card.id, set_id: setOf(card), status }) });
     if (!r.ok) throw new Error(r.status);
     putCache(cacheKey(), [...owned].map(([card_id, v]) => ({ card_id, set_id: v.set_id, status: v.status })));
   } catch {
@@ -269,7 +335,7 @@ async function setStatus(card, status) {
 // ---------- Navigation ----------
 async function go() {
   setId = decodeURIComponent(location.hash.slice(1));
-  query = ''; $('q').value = ''; $('clear').hidden = true; filter = 'all';
+  query = ''; results = null; $('q').value = ''; $('clear').hidden = true; filter = 'all';
   document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.f === 'all'));
   if (setId) { cur = getCache(setCacheKey(setId)); render(); await loadCurrentSet(); }
   render(); window.scrollTo(0, 0);
@@ -291,8 +357,8 @@ window.addEventListener('online', refresh);
 
 function saveView() { try { sessionStorage.setItem(VIEW_KEY, JSON.stringify({ query, filter })); } catch {} }
 
-$('q').addEventListener('input', e => { query = e.target.value; $('clear').hidden = !query; saveView(); render(); });
-$('clear').addEventListener('click', () => { $('q').value = ''; query = ''; $('clear').hidden = true; saveView(); render(); $('q').focus(); });
+$('q').addEventListener('input', e => { query = e.target.value; $('clear').hidden = !query; saveView(); render(); searchSoon(); });
+$('clear').addEventListener('click', () => { $('q').value = ''; query = ''; $('clear').hidden = true; saveView(); runSearch(); $('q').focus(); });
 $('chips').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   filter = b.dataset.f; saveView();
@@ -303,7 +369,8 @@ $('main').addEventListener('click', e => {
   const s = e.target.closest('[data-set]');
   if (s) { location.hash = encodeURIComponent(s.dataset.set); return; }
   const btn = e.target.closest('.act'); if (!btn) return;
-  const card = cur?.cards.find(c => c.id === btn.closest('.card').dataset.id); if (!card) return;
+  const cid = btn.closest('.card').dataset.id;
+  const card = cur?.cards.find(c => c.id === cid) || results?.cards.find(c => c.id === cid); if (!card) return;
   const want = btn.dataset.a;
   setStatus(card, owned.get(card.id)?.status === want ? 'none' : want);
 });
