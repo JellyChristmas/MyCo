@@ -1,7 +1,7 @@
 // Caches the MyCo app files and pictures so MyCo opens fast and works offline.
 // App files are network-first, so a new version shows up as soon as you open the app online.
 // To release a change to this file or force everyone onto a new version, bump SHELL (for example v2 -> v3).
-const SHELL = 'myco-shell-v3';
+const SHELL = 'myco-shell-v4';
 const IMAGES = 'myco-images-v1';
 const FILES = [
   './', './index.html', './common.js', './config.js', './manifest.webmanifest',
@@ -29,7 +29,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
 
   // Pictures from your own storage and Pokemon card pictures: cache first.
-  if (url.pathname.includes('/storage/v1/object/public/') || url.hostname === 'assets.tcgdex.net') {
+  if (url.pathname.includes('/storage/v1/object/public/') || url.hostname === 'assets.tcgdex.net' || url.hostname === 'images.pokemontcg.io') {
     e.respondWith(caches.open(IMAGES).then(async c => {
       const hit = await c.match(e.request);
       if (hit) return hit;
