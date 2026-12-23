@@ -103,6 +103,16 @@
     <button class="chip" data-f="missing">Missing</button>
     <button class="chip" data-f="wanted">Wanted</button>
   </div>
+  <div class="chips" id="types" hidden>
+    <button class="chip on" data-t="">All types</button>
+    <button class="chip" data-t="pokemon">Pokémon</button>
+    <button class="chip" data-t="trainer">Trainer</button>
+    <button class="chip" data-t="item">Item</button>
+    <button class="chip" data-t="supporter">Supporter</button>
+    <button class="chip" data-t="stadium">Stadium</button>
+    <button class="chip" data-t="tool">Tool</button>
+    <button class="chip" data-t="energy">Energy</button>
+  </div>
   <p class="stats" id="stats"></p>
 </header>
 <main id="main"><div class="msg">Loading…</div></main>
@@ -189,7 +199,8 @@ function render() {
   const inSet = !!setId;
   $('backhome').hidden = inSet; $('backsets').hidden = !inSet;
   $('chips').hidden = !inSet;
-  $('q').placeholder = inSet ? 'Search this set by name or number' : 'Search sets, Pokémon or card number';
+  $('types').hidden = !(inSet || query.trim());
+  $('q').placeholder = inSet ? 'Search this set by name or Pokédex number' : 'Search sets, cards or Pokédex number';
   $('title').textContent = inSet ? (cur?.name || setId) : 'Pokellect';
   inSet ? renderSet() : renderSets();
   watchMore();
@@ -234,21 +245,64 @@ function renderSets() {
   }).join('') + '</div>';
 }
 
-// Search words: a number ("5", "#5") matches only card number 5 (005 also counts); other words match the card name.
+// Search words match the card name (every card type). A number is a Pokédex number (1, 01, 001 = Bulbasaur),
+// so it finds Pokémon cards only; trainer and energy cards have no Pokédex number.
 function parseQuery(q) {
   const toks = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const nums = toks.filter(t => /^#?\d+$/.test(t)).map(t => Number(t.replace('#', '')));
   const words = toks.filter(t => !/^#?\d+$/.test(t)).join(' ');
   return { words, num: nums.length ? nums[0] : null };
 }
-const numberIs = (localId, n) => /^0*\d+$/.test(String(localId)) && Number(localId) === n;
-const matches = (c, pq) => (!pq.words || c.name.toLowerCase().includes(pq.words)) && (pq.num === null || numberIs(c.localId, pq.num));
+const matches = (c, pq) => !pq.words || c.name.toLowerCase().includes(pq.words);
 const setOf = c => c.setId || c.id.slice(0, c.id.length - String(c.localId).length - 1);
+
+// Card type filter -> TCGdex filter text.
+const TYPES = {
+  pokemon:   { filter: 'category=pokemon', label: 'Pokémon Card' },
+  trainer:   { filter: 'category=trainer', label: 'Trainer Card' },
+  item:      { filter: 'category=trainer&trainerType=item', label: 'Trainer Card · Item' },
+  supporter: { filter: 'category=trainer&trainerType=supporter', label: 'Trainer Card · Supporter' },
+  stadium:   { filter: 'category=trainer&trainerType=stadium', label: 'Trainer Card · Stadium' },
+  tool:      { filter: 'category=trainer&trainerType=tool', label: 'Trainer Card · Tool' },
+  energy:    { filter: 'category=energy', label: 'Energy Card' },
+};
+let typeFilter = '';
+const briefs = r => Array.isArray(r) ? r : (r && r.cards) || [];
+const dexCache = new Map();
+async function dexCards(n) {                       // all cards of Pokédex number n
+  if (!dexCache.has(n)) dexCache.set(n, briefs(await tcg('/dex-ids/' + n)));
+  return dexCache.get(n);
+}
+
+// ----- inside a set: the number and type filters need a lookup, so they are prepared first -----
+let setIds = { num: null, numFor: undefined, type: null, typeFor: '', setFor: '' };
+let prepSeq = 0, prepBusy = false, prepError = false;
+async function prepSet() {
+  if (!setId) return;
+  const pq = parseQuery(query), seq = ++prepSeq;
+  if (pq.num === null && !typeFilter) { setIds = { num: null, numFor: null, type: null, typeFor: '', setFor: setId }; prepBusy = false; render(); return; }
+  prepBusy = true; prepError = false; render();
+  try {
+    const next = { num: null, numFor: pq.num, type: null, typeFor: typeFilter, setFor: setId };
+    if (pq.num !== null) next.num = new Set((await dexCards(pq.num)).map(c => c.id));
+    if (typeFilter) {
+      const list = briefs(await tcg('/cards?id=' + encodeURIComponent(setId + '-') + '&' + TYPES[typeFilter].filter));
+      next.type = new Set(list.filter(c => c.id.startsWith(setId + '-')).map(c => c.id));
+    }
+    if (seq !== prepSeq) return;
+    setIds = next;
+  } catch { if (seq !== prepSeq) return; prepError = true; }
+  prepBusy = false; render();
+}
+const setReady = pq => !prepBusy && !prepError && setIds.setFor === setId && setIds.numFor === pq.num && setIds.typeFor === typeFilter;
 
 function visibleCards() {
   const pq = parseQuery(query);
+  if ((pq.num !== null || typeFilter) && !setReady(pq)) return [];
   return (cur?.cards || []).filter(c => {
-    if ((pq.words || pq.num !== null) && !matches(c, pq)) return false;
+    if (!matches(c, pq)) return false;
+    if (pq.num !== null && !setIds.num.has(c.id)) return false;
+    if (typeFilter && !setIds.type.has(c.id)) return false;
     const st = owned.get(c.id)?.status;
     if (filter === 'owned') return st === 'owned';
     if (filter === 'missing') return st !== 'owned';
@@ -259,7 +313,8 @@ function visibleCards() {
 
 function cardTile(c, showSet) {
   const st = owned.get(c.id)?.status || '';
-  const sub = showSet ? `${esc(sets.find(s => s.id === setOf(c))?.name || setOf(c))} · #${esc(c.localId)}` : `#${esc(c.localId)}`;
+  const where = showSet ? `${esc(sets.find(s => s.id === setOf(c))?.name || setOf(c))} · ` : '';
+  const sub = where + (typeFilter ? esc(TYPES[typeFilter].label) + ' · ' : '') + `#${esc(c.localId)}`;
   return `<div class="card ${st}" data-id="${esc(c.id)}">
     <div class="pic">${c.image ? `<img loading="lazy" src="${esc(c.image)}/low.webp" alt="${esc(c.name)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'noimg',textContent:'${esc(c.name).replace(/'/g, '')}'}))">` : `<span class="noimg">${esc(c.name)}</span>`}
       ${st !== 'owned' ? `<button class="act heart ${st === 'wanted' ? 'on' : ''}" data-a="wanted" aria-label="Want ${esc(c.name)}" aria-pressed="${st === 'wanted'}"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 6.5 5.5 5.5 0 0 1 21.5 12c-2.5 4.4-9.5 9-9.5 9z"/></svg></button>` : ''}
@@ -272,6 +327,9 @@ function renderSet() {
   if (!cur) { $('main').innerHTML = '<div class="msg">Could not load this set. Check your connection.</div>'; $('stats').textContent = ''; return; }
   const have = cur.cards.filter(c => owned.get(c.id)?.status === 'owned').length;
   $('stats').textContent = `${have} of ${cur.cards.length} cards owned`;
+  const pq0 = parseQuery(query);
+  if (prepBusy || ((pq0.num !== null || typeFilter) && !prepError && !setReady(pq0))) { $('main').innerHTML = '<div class="msg">Searching…</div>'; return; }
+  if (prepError) { $('main').innerHTML = '<div class="msg">Could not search. Check your connection.</div>'; return; }
   const list = visibleCards();
   if (!list.length) { $('main').innerHTML = '<div class="msg">No cards match.</div>'; return; }
   $('main').innerHTML = '<div class="grid">' + list.map(c => cardTile(c, false)).join('') + '</div>';
@@ -281,21 +339,22 @@ function renderSet() {
 const PAGE = 50;          // cards shown at first, then 50 more each time you scroll to the bottom
 let moreObs = null;
 let results = null, searchSeq = 0, searchTimer = 0;
-// Number-only search. First the exact filter (1, 01, 001); if TCGdex returns nothing for it,
-// fall back to its "contains" filter and let matches() keep only the exact number.
-async function byNumber(n) {
-  const forms = [...new Set([n, n.padStart(2, '0'), n.padStart(3, '0')])];
-  const list = (await Promise.all(forms.map(v => tcg('/cards?localId=eq:' + encodeURIComponent(v)).catch(() => [])))).flat();
-  return list.length ? list : tcg('/cards?localId=' + encodeURIComponent(n));
-}
 async function runSearch() {
+  if (setId) return prepSet();
   const q = query.trim(), pq = parseQuery(q), seq = ++searchSeq;
-  if (!q || setId || (!pq.words && pq.num === null)) { results = null; render(); return; }
+  if (!q || (!pq.words && pq.num === null)) { results = null; render(); return; }
   results = { q, cards: [], total: 0, loading: true, error: false }; render();
   try {
+    const tf = typeFilter ? '&' + TYPES[typeFilter].filter : '';
     let list;
-    if (pq.words) list = await tcg('/cards?name=' + encodeURIComponent(pq.words));
-    else list = await byNumber(String(pq.num));
+    if (pq.num !== null && typeFilter && typeFilter !== 'pokemon') list = [];          // only Pokémon have Pokédex numbers
+    else if (pq.num !== null) {
+      const dex = await dexCards(pq.num);
+      if (pq.words) {
+        const ids = new Set(dex.map(c => c.id));
+        list = briefs(await tcg('/cards?name=' + encodeURIComponent(pq.words))).filter(c => ids.has(c.id));
+      } else list = dex;
+    } else list = briefs(await tcg('/cards?name=' + encodeURIComponent(pq.words) + tf));
     if (seq !== searchSeq) return;
     const seen = new Set();
     const all = list.filter(c => matches(c, pq) && !seen.has(c.id) && seen.add(c.id));
@@ -337,8 +396,10 @@ async function setStatus(card, status) {
 // ---------- Navigation ----------
 async function go() {
   setId = decodeURIComponent(location.hash.slice(1));
-  query = ''; results = null; $('q').value = ''; $('clear').hidden = true; filter = 'all';
-  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.f === 'all'));
+  query = ''; results = null; typeFilter = ''; prepSeq++; prepBusy = false; prepError = false; setIds = { num: null, numFor: undefined, type: null, typeFor: '', setFor: '' };
+  $('q').value = ''; $('clear').hidden = true; filter = 'all';
+  document.querySelectorAll('#types .chip').forEach(c => c.classList.toggle('on', c.dataset.t === ''));
+  document.querySelectorAll('#chips .chip').forEach(c => c.classList.toggle('on', c.dataset.f === 'all'));
   if (setId) { cur = getCache(setCacheKey(setId)); render(); await loadCurrentSet(); }
   render(); window.scrollTo(0, 0);
 }
@@ -364,8 +425,14 @@ $('clear').addEventListener('click', () => { $('q').value = ''; query = ''; $('c
 $('chips').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   filter = b.dataset.f; saveView();
-  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b));
+  document.querySelectorAll('#chips .chip').forEach(c => c.classList.toggle('on', c === b));
   render();
+});
+$('types').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  typeFilter = b.dataset.t;
+  document.querySelectorAll('#types .chip').forEach(c => c.classList.toggle('on', c === b));
+  runSearch();
 });
 $('main').addEventListener('click', e => {
   const s = e.target.closest('[data-set]');
