@@ -80,6 +80,20 @@
   .info { padding: 8px 10px 10px; }
   .info b { display: block; font-size: 14px; }
   .info small { color: var(--muted); font-size: 12px; }
+  :root { --shine: linear-gradient(135deg, #F3E3A2, #E6B8C8, #A9D2EA, #BFE3C6); }
+  .fin { color: var(--owned-text); font-size: 12px; margin-top: 2px; }
+  /* finish buttons under the picture */
+  .fins { display: flex; gap: 6px; padding: 8px 8px 0; flex-wrap: wrap; justify-content: center; }
+  .fb { min-width: 42px; height: 38px; border-radius: 10px; border: 1px solid var(--field); background: transparent; color: var(--navy);
+    display: grid; place-items: center; padding: 0 6px; font-size: 11px; font-weight: 700; }
+  .fb svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .fb.on { background: var(--owned); border-color: var(--owned); color: #fff; }
+  .fb.on.holo, .fb.on.firstEdition, .fb.on.wPromo { background: var(--shine); border-color: #8F8A9A; color: var(--navy); }
+  .fb.on.reverse { border: 3px solid transparent; background: linear-gradient(var(--owned), var(--owned)) padding-box, var(--shine) border-box; color: #fff; }
+  /* top-right check: standard = green; holo = shiny fill; reverse holo = green with shiny outline; both = shiny fill with green outline */
+  .act.check.on.sf { background: var(--shine); color: var(--navy); }
+  .act.check.on.sl { border: 3px solid transparent; background: linear-gradient(var(--owned), var(--owned)) padding-box, var(--shine) border-box; color: #fff; }
+  .act.check.on.sf.sl { background: linear-gradient(var(--shine), var(--shine)) padding-box, linear-gradient(var(--owned), var(--owned)) border-box; color: var(--navy); }
 </style>
 </head>
 <body>
@@ -102,6 +116,14 @@
     <button class="chip" data-f="owned">Owned</button>
     <button class="chip" data-f="missing">Missing</button>
     <button class="chip" data-f="wanted">Wanted</button>
+  </div>
+  <div class="chips" id="finf" hidden>
+    <button class="chip on" data-m="">All finishes</button>
+    <button class="chip" data-m="normal">Missing Standard</button>
+    <button class="chip" data-m="holo">Missing Holo</button>
+    <button class="chip" data-m="reverse">Missing Reverse holo</button>
+    <button class="chip" data-m="firstEdition">Missing 1st Edition</button>
+    <button class="chip" data-m="wPromo">Missing Promo</button>
   </div>
   <div class="chips" id="types" hidden>
     <button class="chip on" data-t="">All types</button>
@@ -134,11 +156,15 @@ const VIEW_KEY = 'pokellect_view';
 let sets = [];                 // [{id,name,logo,total}]
 let cur = null;                // {id,name,cards:[{id,localId,name,image}]}
 let owned = new Map();         // card_id -> {status,set_id}
+let fin = new Map();           // card_id -> {finish: status}
+const FINISHES = [['normal', 'Normal'], ['reverse', 'Reverse holo'], ['holo', 'Holo'], ['firstEdition', '1st Edition'], ['wPromo', 'Promo stamp']];
+const finLabel = k => (FINISHES.find(f => f[0] === k) || [k, k])[1];
 let setId = '', filter = 'all', query = '';
 let saves = 0, lastLoad = 0, pendingReload = false;
 
 // Offline copy of the person's marks: the key ends with the person's id so MyCo clears it on sign out.
 const cacheKey = () => 'pokellect_owned_v1_' + S().user.id;
+const finKey = () => 'pokellect_fin_v1_' + S().user.id;
 const setsKey = 'pokellect_sets_v1';
 const setCacheKey = id => 'pokellect_set_v1_' + id;
 
@@ -192,6 +218,22 @@ async function loadOwned() {
   }
 }
 
+async function loadFinishes() {
+  if (!S()) return;
+  try {
+    const all = [];
+    for (let from = 0; ; from += 1000) {
+      const r = await api('pokellect_finish?select=card_id,finish,status&order=card_id.asc,finish.asc',
+        { headers: { 'Range-Unit': 'items', Range: `${from}-${from + 999}` } });
+      if (!r.ok) throw new Error(r.status);
+      const page = await r.json(); all.push(...page);
+      if (page.length < 1000) break;
+    }
+    fin = finFrom(all); putCache(finKey(), all);
+  } catch { if (S() && !fin.size) { const c = getCache(finKey()); if (c) fin = finFrom(c); } }
+}
+function finFrom(rows) { const m = new Map(); for (const x of rows) { if (!m.has(x.card_id)) m.set(x.card_id, {}); m.get(x.card_id)[x.finish] = x.status; } return m; }
+
 const ownedIn = id => { let n = 0; for (const v of owned.values()) if (v.set_id === id && v.status === 'owned') n++; return n; };
 
 // ---------- Screens ----------
@@ -200,10 +242,16 @@ function render() {
   $('backhome').hidden = inSet; $('backsets').hidden = !inSet;
   $('chips').hidden = !inSet;
   $('types').hidden = !(inSet || query.trim());
+  $('finf').hidden = !inSet;
   $('q').placeholder = inSet ? 'Search this set by name or Pokédex number' : 'Search sets, cards or Pokédex number';
   $('title').textContent = inSet ? (cur?.name || setId) : 'Pokellect';
   inSet ? renderSet() : renderSets();
   watchMore();
+  if (inSet && cur) {
+    loadVariantCache(setId);
+    wantVariants(finFilter ? cur.cards : visibleCards());
+    if (finFilter) { const n = cur.cards.filter(c => variants.has(c.id)).length; if (n < cur.cards.length) $('stats').textContent = `Checking finishes… ${n} of ${cur.cards.length} cards`; }
+  } else if (!inSet && results && results.cards) wantVariants(results.cards.slice(0, results.shown));
 }
 
 // Set picture: TCGdex logo, then TCGdex symbol, then pokemontcg.io's logo; if none loads, only the name shows.
@@ -304,6 +352,7 @@ function visibleCards() {
     if (pq.num !== null && !setIds.num.has(c.id)) return false;
     if (typeFilter && !setIds.type.has(c.id)) return false;
     const st = owned.get(c.id)?.status;
+    if (finFilter) { const v = variants.get(c.id); if (!v || !v[finFilter] || (fin.get(c.id) || {})[finFilter] === 'owned') return false; }
     if (filter === 'owned') return st === 'owned';
     if (filter === 'missing') return st !== 'owned';
     if (filter === 'wanted') return st === 'wanted';
@@ -313,13 +362,16 @@ function visibleCards() {
 
 function cardTile(c, showSet) {
   const st = owned.get(c.id)?.status || '';
+  const f0 = fin.get(c.id) || {};
+  const sf = f0.holo === 'owned' || f0.firstEdition === 'owned' || f0.wPromo === 'owned', sl = f0.reverse === 'owned';
   const where = showSet ? `${esc(sets.find(s => s.id === setOf(c))?.name || setOf(c))} · ` : '';
   const sub = where + (typeFilter ? esc(TYPES[typeFilter].label) + ' · ' : '') + `#${esc(c.localId)}`;
   return `<div class="card ${st}" data-id="${esc(c.id)}">
     <div class="pic">${c.image ? `<img loading="lazy" src="${esc(c.image)}/low.webp" alt="${esc(c.name)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'noimg',textContent:'${esc(c.name).replace(/'/g, '')}'}))">` : `<span class="noimg">${esc(c.name)}</span>`}
       ${st !== 'owned' ? `<button class="act heart ${st === 'wanted' ? 'on' : ''}" data-a="wanted" aria-label="Want ${esc(c.name)}" aria-pressed="${st === 'wanted'}"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 6.5 5.5 5.5 0 0 1 21.5 12c-2.5 4.4-9.5 9-9.5 9z"/></svg></button>` : ''}
-      <button class="act check ${st === 'owned' ? 'on' : ''}" data-a="owned" aria-label="Own ${esc(c.name)}" aria-pressed="${st === 'owned'}"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+      <button class="act check ${st === 'owned' ? 'on' : ''} ${st === 'owned' && sf ? 'sf' : ''} ${st === 'owned' && sl ? 'sl' : ''}" data-a="owned" aria-label="Own ${esc(c.name)}" aria-pressed="${st === 'owned'}"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
     </div>
+    ${finButtons(c)}
     <div class="info"><b>${esc(c.name)}</b><small>${sub}</small></div></div>`;
 }
 
@@ -374,6 +426,70 @@ function watchMore() {
 }
 function searchSoon() { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 350); }
 
+// ---------- Which finishes each card comes in (loaded card by card, then remembered) ----------
+const variants = new Map();          // card_id -> {normal, reverse, holo, firstEdition, wPromo}
+const varKey = id => 'pokellect_var_v1_' + id;
+const inFlight = new Set(); let varTimer = 0, varDirty = new Set();
+function loadVariantCache(sid) { const c = getCache(varKey(sid)); if (c) for (const k in c) if (!variants.has(k)) variants.set(k, c[k]); }
+function wantVariants(cards) {
+  const todo = cards.filter(c => !variants.has(c.id) && !inFlight.has(c.id));
+  for (const c of todo) inFlight.add(c.id);
+  let i = 0;
+  const worker = async () => {
+    while (i < todo.length) {
+      const c = todo[i++];
+      try { const d = await tcg('/cards/' + encodeURIComponent(c.id)); variants.set(c.id, d.variants || {}); varDirty.add(setOf(c)); }
+      catch {}
+      inFlight.delete(c.id);
+      if (!varTimer) varTimer = setTimeout(() => { varTimer = 0; saveVariants(); render(); }, 500);
+    }
+  };
+  for (let w = 0; w < Math.min(6, todo.length); w++) worker();
+}
+function saveVariants() {
+  for (const sid of varDirty) {
+    const o = {}; for (const [k, v] of variants) if (k.startsWith(sid + '-')) o[k] = v;
+    putCache(varKey(sid), o);
+  }
+  varDirty = new Set();
+}
+let finFilter = '';          // 'normal' | 'reverse' | ... : show cards that come in this finish and I don't own yet
+const FIN_ICONS = {
+  normal: '<rect x="6" y="3" width="12" height="18" rx="2"/>',
+  holo: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M12 8l1.3 2.7L16 12l-2.7 1.3L12 16l-1.3-2.7L8 12l2.7-1.3z"/>',
+  reverse: '<rect x="6" y="3" width="12" height="18" rx="2" fill="currentColor" fill-opacity=".3"/><rect x="9" y="7" width="6" height="7" rx="1"/>',
+};
+function finButtons(c) {
+  const v = variants.get(c.id); if (!v) return '';
+  const f = fin.get(c.id) || {};
+  const list = FINISHES.filter(([k]) => v[k]);
+  if (!list.length) return '';
+  return '<div class="fins">' + list.map(([k, label]) => {
+    const inner = FIN_ICONS[k] ? `<svg viewBox="0 0 24 24" aria-hidden="true">${FIN_ICONS[k]}</svg>` : (k === 'firstEdition' ? '1st' : 'P');
+    return `<button class="fb ${k} ${f[k] === 'owned' ? 'on' : ''}" data-fin="${k}" title="${esc(label)}" aria-label="${esc(label)}" aria-pressed="${f[k] === 'owned'}">${inner}</button>`;
+  }).join('') + '</div>';
+}
+
+// ---------- Finishes ----------
+async function setFinish(card, k, status) {
+  const sid = setOf(card), before = { ...(fin.get(card.id) || {}) }, beforeCard = owned.get(card.id);
+  const next = { ...before }; if (status === 'none') delete next[k]; else next[k] = status;
+  Object.keys(next).length ? fin.set(card.id, next) : fin.delete(card.id);
+  if (status === 'owned' && beforeCard?.status !== 'owned') owned.set(card.id, { status: 'owned', set_id: sid });   // owning any finish owns the card
+  render();
+  saves++;
+  const post = (table, body) => api(table, { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify(body) });
+  try {
+    let r = status === 'none'
+      ? await api(`pokellect_finish?card_id=eq.${encodeURIComponent(card.id)}&finish=eq.${k}`, { method: 'DELETE' })
+      : await post('pokellect_finish', { card_id: card.id, set_id: sid, finish: k, status });
+    if (!r.ok) throw new Error(r.status);
+    if (status === 'owned' && beforeCard?.status !== 'owned') { r = await post('pokellect_owned', { card_id: card.id, set_id: sid, status: 'owned' }); if (!r.ok) throw new Error(r.status); }
+    putCache(finKey(), [...fin].flatMap(([card_id, m]) => Object.entries(m).map(([finish, st]) => ({ card_id, finish, status: st }))));
+  } catch {
+    if (S()) { Object.keys(before).length ? fin.set(card.id, before) : fin.delete(card.id); beforeCard ? owned.set(card.id, beforeCard) : owned.delete(card.id); render(); alert('Could not save. Check your connection and try again.'); }
+  } finally { saves--; if (!saves && pendingReload) location.reload(); }
+}
 // ---------- Saving ----------
 async function setStatus(card, status) {
   const before = owned.get(card.id);
@@ -382,7 +498,10 @@ async function setStatus(card, status) {
   saves++;
   try {
     let r;
-    if (status === 'none') r = await api(`pokellect_owned?card_id=eq.${encodeURIComponent(card.id)}`, { method: 'DELETE' });
+    if (status === 'none') {
+      r = await api(`pokellect_owned?card_id=eq.${encodeURIComponent(card.id)}`, { method: 'DELETE' });
+      if (r.ok && fin.has(card.id)) { fin.delete(card.id); api(`pokellect_finish?card_id=eq.${encodeURIComponent(card.id)}`, { method: 'DELETE' }).catch(() => {}); }
+    }
     else r = await api('pokellect_owned', { method: 'POST',
       headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
       body: JSON.stringify({ card_id: card.id, set_id: setOf(card), status }) });
@@ -396,9 +515,10 @@ async function setStatus(card, status) {
 // ---------- Navigation ----------
 async function go() {
   setId = decodeURIComponent(location.hash.slice(1));
-  query = ''; results = null; typeFilter = ''; prepSeq++; prepBusy = false; prepError = false; setIds = { num: null, numFor: undefined, type: null, typeFor: '', setFor: '' };
+  query = ''; results = null; typeFilter = ''; finFilter = ''; prepSeq++; prepBusy = false; prepError = false; setIds = { num: null, numFor: undefined, type: null, typeFor: '', setFor: '' };
   $('q').value = ''; $('clear').hidden = true; filter = 'all';
   document.querySelectorAll('#types .chip').forEach(c => c.classList.toggle('on', c.dataset.t === ''));
+  document.querySelectorAll('#finf .chip').forEach(c => c.classList.toggle('on', c.dataset.m === ''));
   document.querySelectorAll('#chips .chip').forEach(c => c.classList.toggle('on', c.dataset.f === 'all'));
   if (setId) { cur = getCache(setCacheKey(setId)); render(); await loadCurrentSet(); }
   render(); window.scrollTo(0, 0);
@@ -410,7 +530,7 @@ $('backsets').addEventListener('click', () => { location.hash = ''; history.repl
 async function refresh(force) {
   if (!S() || saves > 0 || (!force && Date.now() - lastLoad < 3000)) return;
   lastLoad = Date.now();
-  await Promise.all([loadOwned(), loadSets(), loadCurrentSet(true)]);
+  await Promise.all([loadOwned(), loadFinishes(), loadSets(), loadCurrentSet(true)]);
   if (S()) render();
   MyCo.checkUpdate();
 }
@@ -428,6 +548,12 @@ $('chips').addEventListener('click', e => {
   document.querySelectorAll('#chips .chip').forEach(c => c.classList.toggle('on', c === b));
   render();
 });
+$('finf').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  finFilter = b.dataset.m;
+  document.querySelectorAll('#finf .chip').forEach(c => c.classList.toggle('on', c === b));
+  render();
+});
 $('types').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   typeFilter = b.dataset.t;
@@ -437,9 +563,11 @@ $('types').addEventListener('click', e => {
 $('main').addEventListener('click', e => {
   const s = e.target.closest('[data-set]');
   if (s) { location.hash = encodeURIComponent(s.dataset.set); return; }
-  const btn = e.target.closest('.act'); if (!btn) return;
+  const fb = e.target.closest('.fb');
+  const btn = fb || e.target.closest('.act'); if (!btn) return;
   const cid = btn.closest('.card').dataset.id;
   const card = cur?.cards.find(c => c.id === cid) || results?.cards.find(c => c.id === cid); if (!card) return;
+  if (fb) { const k = fb.dataset.fin; setFinish(card, k, (fin.get(card.id) || {})[k] === 'owned' ? 'none' : 'owned'); return; }
   const want = btn.dataset.a;
   setStatus(card, owned.get(card.id)?.status === want ? 'none' : want);
 });
@@ -453,6 +581,7 @@ MyCo.registerSW('../sw.js', { onNewVersion: () => {
 
 (async function start() {
   const c = getCache(cacheKey()); if (c && S()) owned = new Map(c.map(x => [x.card_id, { status: x.status, set_id: x.set_id }]));
+  const fc = getCache(finKey()); if (fc && S()) fin = finFrom(fc);
   sets = getCache(setsKey) || [];
   await go();
   await refresh(true);
