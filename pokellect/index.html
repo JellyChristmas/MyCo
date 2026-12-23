@@ -281,6 +281,13 @@ function renderSet() {
 const PAGE = 50;          // cards shown at first, then 50 more each time you scroll to the bottom
 let moreObs = null;
 let results = null, searchSeq = 0, searchTimer = 0;
+// Number-only search. First the exact filter (1, 01, 001); if TCGdex returns nothing for it,
+// fall back to its "contains" filter and let matches() keep only the exact number.
+async function byNumber(n) {
+  const forms = [...new Set([n, n.padStart(2, '0'), n.padStart(3, '0')])];
+  const list = (await Promise.all(forms.map(v => tcg('/cards?localId=eq:' + encodeURIComponent(v)).catch(() => [])))).flat();
+  return list.length ? list : tcg('/cards?localId=' + encodeURIComponent(n));
+}
 async function runSearch() {
   const q = query.trim(), pq = parseQuery(q), seq = ++searchSeq;
   if (!q || setId || (!pq.words && pq.num === null)) { results = null; render(); return; }
@@ -288,12 +295,7 @@ async function runSearch() {
   try {
     let list;
     if (pq.words) list = await tcg('/cards?name=' + encodeURIComponent(pq.words));
-    else {
-      const n = String(pq.num);
-      const parts = await Promise.all([n, n.padStart(2, '0'), n.padStart(3, '0')].filter((v, i, a) => a.indexOf(v) === i)
-        .map(v => tcg('/cards?localId=eq:' + encodeURIComponent(v)).catch(() => [])));
-      list = parts.flat();
-    }
+    else list = await byNumber(String(pq.num));
     if (seq !== searchSeq) return;
     const seen = new Set();
     const all = list.filter(c => matches(c, pq) && !seen.has(c.id) && seen.add(c.id));
