@@ -1,7 +1,7 @@
 // Caches the MyCo app files and pictures so MyCo opens fast and works offline.
 // App files are network-first, so a new version shows up as soon as you open the app online.
 // To release a change to this file or force everyone onto a new version, bump SHELL (for example v2 -> v3).
-const SHELL = 'myco-shell-v4';
+const SHELL = 'myco-shell-v5';
 const IMAGES = 'myco-images-v1';
 const FILES = [
   './', './index.html', './common.js', './config.js', './manifest.webmanifest',
