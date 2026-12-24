@@ -14,9 +14,12 @@
 <link rel="icon" href="../pokellect-icon.png">
 <style>
   :root {
+    /* Palette: 1 #E3DFDE (primary), 2 #A77464, 3 #1F1A38, 4 #5B7553, 5 #2274A5. Darker/lighter shades only where contrast needs them. */
     --bg: #E3DFDE; --card: #F1EFEE; --text: #1F1A38; --muted: #5A5570;
-    --navy: #1F1A38; --accent: #2274A5; --owned: #5B7553; --owned-text: #3F5A38;
-    --wanted: #A77464; --wanted-line: #8A5546; --line: #C9C3C6; --field: #6B6680;
+    --navy: #1F1A38; --accent: #2274A5; --accent-text: #195F89;
+    --owned: #5B7553; --owned-text: #3F5A38;
+    --wanted: #A77464; --wanted-line: #8A5546; --wanted-text: #7D4A3A;
+    --line: #C9C3C6; --field: #6B6680;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
@@ -25,8 +28,8 @@
     padding: calc(env(safe-area-inset-top) + 10px) 12px 8px; border-bottom: 1px solid var(--line); }
   .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 8px; }
   .top h1 { flex: 1; text-align: center; margin: 0; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pill { border: 1px solid var(--field); background: transparent; color: var(--muted);
-    border-radius: 999px; padding: 6px 12px; font-size: 13px; text-decoration: none; min-width: 74px; text-align: center; }
+  .pill { border: 0; background: var(--accent); color: #fff; font-weight: 700;
+    border-radius: 999px; padding: 7px 14px; font-size: 13px; text-decoration: none; min-width: 74px; text-align: center; }
   .spacer { min-width: 74px; }
   .searchbox { position: relative; }
   .search { width: 100%; padding: 11px 46px 11px 14px; border-radius: 12px; border: 1px solid var(--field);
@@ -40,21 +43,23 @@
   .chips { display: flex; gap: 8px; margin-top: 8px; overflow-x: auto; padding-bottom: 2px; }
   .chips[hidden] { display: none; }
   .chip { flex: none; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--field);
-    background: transparent; color: var(--muted); font-size: 14px; }
-  .chip.on { background: var(--navy); color: var(--bg); border-color: var(--navy); font-weight: 600; }
+    background: var(--card); color: var(--muted); font-size: 14px; }
+  .chip.f-o { border-color: var(--owned-text); color: var(--owned-text); font-weight: 600; }
+  .chip.f-w { border-color: var(--wanted-text); color: var(--wanted-text); font-weight: 600; }
+  .chip.on { background: var(--navy); color: var(--bg); border-color: var(--navy); font-weight: 700; }
   .stats { margin: 8px 0 0; font-size: 13px; color: var(--muted); font-weight: 600; }
   main { padding: 12px 12px calc(env(safe-area-inset-bottom) + 24px); }
   .msg { text-align: center; color: var(--muted); padding: 40px 16px; }
-  .sec { font-size: 15px; margin: 6px 2px 8px; }
+  .sec { font-size: 15px; margin: 6px 0 10px; background: var(--accent); color: #fff; border-radius: 12px; padding: 8px 12px; }
   .hint { color: var(--muted); font-size: 13px; margin: 8px 2px 14px; }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   @media (min-width: 600px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
   /* Sets */
-  .set { display: block; width: 100%; text-align: center; background: var(--card); color: inherit; border: 2px solid var(--line);
-    border-radius: 16px; padding: 14px 10px 12px; }
-  .set:active { border-color: var(--accent); }
-  .set.done { border-color: var(--owned); }
+  .set { display: block; width: 100%; text-align: center; background: var(--card); color: inherit; border: 0; border-top: 6px solid var(--line);
+    border-radius: 16px; padding: 12px 10px 12px; box-shadow: 0 1px 0 rgba(31,26,56,.12); }
+  .set:active { border-top-color: var(--accent); }
+  .set.done { border-top-color: var(--owned); }
   .logo { height: 56px; display: grid; place-items: center; margin-bottom: 8px; }
   .logo img { max-width: 100%; max-height: 56px; object-fit: contain; }
   .set b { display: block; font-size: 15px; }
@@ -63,40 +68,93 @@
   .bar i { display: block; height: 100%; background: var(--owned); }
 
   /* Cards */
-  .card { background: var(--card); border-radius: 14px; overflow: hidden; border: 2px solid var(--line); }
-  .card.owned { border-color: var(--owned); }
-  .card.wanted { border-color: var(--wanted-line); }
+  .card { background: var(--card); border-radius: 14px; overflow: hidden; border: 0; border-top: 6px solid var(--line);
+    box-shadow: 0 1px 0 rgba(31,26,56,.12); }
+  .card.owned { border-top-color: var(--owned); }
+  .card.wanted { border-top-color: var(--wanted-line); }
   .pic { position: relative; aspect-ratio: 5 / 7; background: #1f1a3812; display: grid; place-items: center; text-align: center; }
   .pic img { width: 100%; height: 100%; object-fit: contain; opacity: 1; filter: none; }
   .pic .noimg { color: var(--muted); font-size: 13px; padding: 8px; }
-  .act { position: absolute; top: 6px; width: 42px; height: 42px; border-radius: 50%; border: 0; padding: 0;
-    background: rgba(31,26,56,.78); color: #fff; display: grid; place-items: center; }
-  .act.heart { left: 6px; } .act.check { right: 6px; }
+  /* Action buttons: heart is terracotta, check is green. Selected = dark ring + filled icon (never color alone). */
+  .act { position: absolute; top: 8px; width: 42px; height: 42px; border-radius: 50%; border: 0; padding: 0;
+    display: grid; place-items: center; }
+  .act.heart { left: 8px; background: var(--wanted); color: var(--navy); }
+  .act.check { right: 8px; background: var(--owned); color: #fff; }
   .act svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   .act.check svg { stroke-width: 3; }
-  .act.heart.on { background: var(--wanted-line); }
+  .act.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--navy); }
   .act.heart.on svg { fill: currentColor; }
-  .act.check.on { background: var(--owned); color: #fff; }
+  .act.check.on svg { stroke-width: 3.8; }
   .info { padding: 8px 10px 10px; }
   .info b { display: block; font-size: 14px; }
   .info small { color: var(--muted); font-size: 12px; }
   :root { --shine: linear-gradient(135deg, #F3E3A2, #E6B8C8, #A9D2EA, #BFE3C6); }
   .fin { color: var(--owned-text); font-size: 12px; margin-top: 2px; }
-  /* finish buttons under the picture */
-  .fins { display: flex; gap: 6px; padding: 8px 8px 0; flex-wrap: wrap; justify-content: center; }
-  .fb { min-width: 42px; height: 38px; border-radius: 10px; border: 1px solid var(--field); background: transparent; color: var(--navy);
-    display: grid; place-items: center; padding: 0 6px; font-size: 11px; font-weight: 700; }
-  .fb svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .fb.on { background: var(--owned); border-color: var(--owned); color: #fff; }
-  .fb.on.holo, .fb.on.firstEdition, .fb.on.wPromo { background: var(--shine); border-color: #8F8A9A; color: var(--navy); }
-  .fb.on.reverse { border: 3px solid transparent; background: linear-gradient(var(--owned), var(--owned)) padding-box, var(--shine) border-box; color: #fff; }
-  /* top-right check: standard = green; holo = shiny fill; reverse holo = green with shiny outline; both = shiny fill with green outline */
+
+  /* Finish buttons under the picture: no boxes. A small card drawing and a label each.
+     Standard = plain card. Holo = sparkle in the picture area. Reverse = shaded card body, empty picture area.
+     Off = outline in gray. On = filled in, dark outline, bold label and a green bar. */
+  .fins { display: flex; gap: 2px; padding: 6px 4px 0; flex-wrap: wrap; justify-content: center; }
+  .fb { border: 0; background: none; padding: 4px 2px 3px; min-width: 56px; color: var(--muted); display: flex; flex-direction: column;
+    align-items: center; gap: 2px; font: 700 10px/1.1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .fb:focus-visible { outline: 2px solid var(--accent); border-radius: 8px; }
+  .fb svg { width: 34px; height: 40px; display: block; overflow: visible; }
+  .fb svg .cd { fill: none; stroke: currentColor; stroke-width: 1.7; }
+  .fb svg .wn { fill: none; stroke: currentColor; stroke-width: 1.5; }
+  .fb svg .ln { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+  .fb svg .st { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
+  .fb svg .tx { fill: currentColor; font: 800 8.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-anchor: middle; }
+  .fb.reverse svg .cd { fill: rgba(90, 85, 112, .28); }
+  .fb.reverse svg .wn { fill: var(--card); }
+  .fb.on { color: var(--navy); }
+  .fb.on::after { content: ''; display: block; width: 18px; height: 3px; border-radius: 2px; background: var(--owned); margin-top: 1px; }
+  .fb.on svg .cd, .fb.on svg .wn, .fb.on svg .st { stroke: var(--navy); }
+  .fb.normal.on svg .cd { fill: var(--owned); }
+  .fb.normal.on svg .wn { fill: var(--card); }
+  .fb.normal.on svg .ln { stroke: var(--card); }
+  .fb.holo.on svg .cd { fill: var(--card); }
+  .fb.holo.on svg .wn { fill: url(#shine); }
+  .fb.holo.on svg .st { fill: var(--navy); }
+  .fb.holo.on svg .ln { stroke: var(--navy); }
+  .fb.reverse.on svg .cd { fill: url(#shine); }
+  .fb.reverse.on svg .wn { fill: var(--card); }
+  .fb.reverse.on svg .ln { stroke: var(--navy); }
+  .fb.full svg .cd { fill: rgba(90, 85, 112, .28); }
+  .fb.full svg .wn { fill: var(--card); }
+  .fb.full.on svg .cd, .fb.full.on svg .wn { fill: url(#shine); }
+  .fb.full.on svg .st { fill: var(--navy); }
+  .fb.full.on svg .ln { stroke: var(--navy); }
+  .fb.firstEdition.on svg .cd, .fb.wPromo.on svg .cd { fill: url(#shine); }
+  .fb.on svg .tx { fill: var(--navy); }
+  .fb.wPromo.on svg .st { fill: var(--navy); }
+  /* Extra finishes (under "+ More"): the card turns shiny when owned, the mark inside the picture area is drawn in navy */
+  .fb.xf svg .st { stroke-width: 1.2; }
+  .fb.xf.on svg .cd { fill: url(#shine); }
+  .fb.xf.on svg .wn { fill: var(--card); }
+  .fb.xf.on svg .ln { stroke: var(--navy); }
+  .fb.more { min-width: 48px; }
+  .fb.more .plus { width: 34px; height: 40px; display: grid; place-items: center; font: 800 22px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--accent-text); }
+  .fb.more { color: var(--accent-text); }
+  .fins.xtra { padding-top: 2px; border-top: 1px dashed var(--line); margin: 4px 8px 0; }
+  /* 1st Edition and Promo show as small circles inside the check circle */
+  .act.check.xb { width: 58px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+  .act.check.xb > svg { width: 20px; height: 20px; }
+  .mb { display: flex; gap: 3px; }
+  .mc { width: 19px; height: 19px; border-radius: 50%; background: var(--card); border: 1.3px solid var(--navy); color: var(--navy);
+    display: grid; place-items: center; font: 800 9px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .act.check.xb .mc svg { width: 11px; height: 11px; fill: var(--navy); stroke: var(--navy); stroke-width: 1.2; stroke-linejoin: round; }
+  /* top-right check = coolest finish owned: standard = green; reverse = green with shiny outline; holo = shiny fill; full holo, special patterns, 1st Ed and Promo = shiny fill with green outline (the last two add their circles) */
   .act.check.on.sf { background: var(--shine); color: var(--navy); }
   .act.check.on.sl { border: 3px solid transparent; background: linear-gradient(var(--owned), var(--owned)) padding-box, var(--shine) border-box; color: #fff; }
-  .act.check.on.sf.sl { background: linear-gradient(var(--shine), var(--shine)) padding-box, linear-gradient(var(--owned), var(--owned)) border-box; color: var(--navy); }
+  .act.check.on.sf.sl { border: 3px solid transparent; background: var(--shine) padding-box, linear-gradient(var(--owned), var(--owned)) border-box; color: var(--navy); }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#F3E3A2"/><stop offset=".35" stop-color="#E6B8C8"/><stop offset=".7" stop-color="#A9D2EA"/><stop offset="1" stop-color="#BFE3C6"/>
+  </linearGradient>
+</defs></svg>
 
 <header>
   <div class="top">
@@ -113,9 +171,9 @@
   </div>
   <div class="chips" id="chips" hidden>
     <button class="chip on" data-f="all">All</button>
-    <button class="chip" data-f="owned">Owned</button>
+    <button class="chip f-o" data-f="owned">Owned</button>
     <button class="chip" data-f="missing">Missing</button>
-    <button class="chip" data-f="wanted">Wanted</button>
+    <button class="chip f-w" data-f="wanted">Wanted</button>
   </div>
   <div class="chips" id="finf" hidden>
     <button class="chip on" data-m="">All finishes</button>
@@ -157,8 +215,12 @@ let sets = [];                 // [{id,name,logo,total}]
 let cur = null;                // {id,name,cards:[{id,localId,name,image}]}
 let owned = new Map();         // card_id -> {status,set_id}
 let fin = new Map();           // card_id -> {finish: status}
-const FINISHES = [['normal', 'Normal'], ['reverse', 'Reverse holo'], ['holo', 'Holo'], ['firstEdition', '1st Edition'], ['wPromo', 'Promo stamp']];
-const finLabel = k => (FINISHES.find(f => f[0] === k) || [k, k])[1];
+const FINISHES = [['normal', 'Standard'], ['reverse', 'Reverse holo'], ['holo', 'Holo'], ['firstEdition', '1st Edition'], ['wPromo', 'Promo stamp']];
+// Extra finishes: TCGdex does not say which cards have them, so they are manual toggles under "+ More".
+const EXTRA = [['pokeball', 'Poké Ball'], ['confetti', 'Confetti holo'], ['crosshatch', 'Crosshatch holo'], ['cosmos', 'Cosmos holo'], ['crackedIce', 'Cracked ice holo'], ['masterball', 'Master Ball']];
+const EXTRA_KEYS = EXTRA.map(e => e[0]);
+const moreOpen = new Set();    // cards whose "+ More" row is open (this visit only)
+const finLabel = k => (FINISHES.concat(EXTRA).find(f => f[0] === k) || [k, k])[1];
 let setId = '', filter = 'all', query = '';
 let saves = 0, lastLoad = 0, pendingReload = false;
 
@@ -256,13 +318,35 @@ function render() {
 
 // Set picture: TCGdex logo, then TCGdex symbol, then pokemontcg.io's logo; if none loads, only the name shows.
 function logoImg(s) {
-  const alts = [s.logo && s.logo + '.png', s.symbol && s.symbol + '.png', `https://images.pokemontcg.io/${encodeURIComponent(s.id)}/logo.png`].filter(Boolean);
+  const alts = [s.logo && s.logo + '.png', s.symbol && s.symbol + '.png', `https://images.pokemontcg.io/${encodeURIComponent(ptcgSet(s.id))}/logo.png`].filter(Boolean);
   return `<img loading="lazy" src="${esc(alts[0])}" data-alts="${esc(JSON.stringify(alts.slice(1)))}" alt="" onerror="nextLogo(this)">`;
 }
 function nextLogo(img) {
   let rest = []; try { rest = JSON.parse(img.dataset.alts || '[]'); } catch {}
   if (!rest.length) { img.remove(); return; }
   img.dataset.alts = JSON.stringify(rest.slice(1)); img.src = rest[0];
+}
+
+// pokemontcg.io names some sets differently from TCGdex (sv03.5 is sv3pt5, sm3.5 is sm35, sv03 is sv3).
+function ptcgSet(id) {
+  let s = String(id).toLowerCase().replace(/^([a-z]+)0+(\d)/, '$1$2');
+  const m = /^(.*?)(\d+)\.5$/.exec(s);
+  if (m) s = (m[1] === 'sv' || s === 'swsh12.5') ? `${m[1]}${m[2]}pt5` : `${m[1]}${m[2]}5`;
+  return s.replace('.', '');
+}
+// Card picture: TCGdex first, then pokemontcg.io (same set and number), then just the name.
+function cardImg(c) {
+  const alts = [];
+  if (c.image) alts.push(c.image + '/low.webp');
+  const num = String(c.localId).replace(/^0+(?=\d)/, '');
+  alts.push(`https://images.pokemontcg.io/${encodeURIComponent(ptcgSet(setOf(c)))}/${encodeURIComponent(num)}.png`);
+  return `<img loading="lazy" src="${esc(alts[0])}" data-alts="${esc(JSON.stringify(alts.slice(1)))}" alt="${esc(c.name)}" onerror="nextPic(this)">`;
+}
+function nextPic(img) {
+  let rest = []; try { rest = JSON.parse(img.dataset.alts || '[]'); } catch {}
+  if (rest.length) { img.dataset.alts = JSON.stringify(rest.slice(1)); img.src = rest[0]; return; }
+  const span = document.createElement('span'); span.className = 'noimg'; span.textContent = img.alt || 'No picture';
+  img.replaceWith(span);
 }
 
 function renderSets() {
@@ -362,14 +446,20 @@ function visibleCards() {
 
 function cardTile(c, showSet) {
   const st = owned.get(c.id)?.status || '';
-  const f0 = fin.get(c.id) || {};
-  const sf = f0.holo === 'owned' || f0.firstEdition === 'owned' || f0.wPromo === 'owned', sl = f0.reverse === 'owned';
+  // The top-right check shows the coolest finish owned. Coolest is the right-most button:
+  // Standard < Reverse < Holo < Full holo < special patterns < 1st Ed < Promo. Several finishes can be owned at once.
+  const f0 = fin.get(c.id) || {}, o = k => f0[k] === 'owned';
+  const anyExtra = EXTRA_KEYS.some(o);
+  const top = o('wPromo') ? 'wPromo' : o('firstEdition') ? 'firstEdition' : anyExtra ? 'extra' : (o('holo') && o('reverse')) ? 'full' : o('holo') ? 'holo' : o('reverse') ? 'reverse' : o('normal') ? 'normal' : '';
+  const sf = ['holo', 'full', 'extra', 'firstEdition', 'wPromo'].includes(top), sl = ['reverse', 'full', 'extra', 'firstEdition', 'wPromo'].includes(top);
+  const badges = (o('firstEdition') ? '<span class="mc" title="1st Edition">1st</span>' : '')
+    + (o('wPromo') ? '<span class="mc" title="Promo stamp"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg></span>' : '');
   const where = showSet ? `${esc(sets.find(s => s.id === setOf(c))?.name || setOf(c))} · ` : '';
   const sub = where + (typeFilter ? esc(TYPES[typeFilter].label) + ' · ' : '') + `#${esc(c.localId)}`;
   return `<div class="card ${st}" data-id="${esc(c.id)}">
-    <div class="pic">${c.image ? `<img loading="lazy" src="${esc(c.image)}/low.webp" alt="${esc(c.name)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'noimg',textContent:'${esc(c.name).replace(/'/g, '')}'}))">` : `<span class="noimg">${esc(c.name)}</span>`}
+    <div class="pic">${cardImg(c)}
       ${st !== 'owned' ? `<button class="act heart ${st === 'wanted' ? 'on' : ''}" data-a="wanted" aria-label="Want ${esc(c.name)}" aria-pressed="${st === 'wanted'}"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 6.5 5.5 5.5 0 0 1 21.5 12c-2.5 4.4-9.5 9-9.5 9z"/></svg></button>` : ''}
-      <button class="act check ${st === 'owned' ? 'on' : ''} ${st === 'owned' && sf ? 'sf' : ''} ${st === 'owned' && sl ? 'sl' : ''}" data-a="owned" aria-label="Own ${esc(c.name)}" aria-pressed="${st === 'owned'}"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+      <button class="act check ${st === 'owned' ? 'on' : ''} ${st === 'owned' && sf ? 'sf' : ''} ${st === 'owned' && sl ? 'sl' : ''} ${st === 'owned' && badges ? 'xb' : ''}" data-a="owned" aria-label="Own ${esc(c.name)}" aria-pressed="${st === 'owned'}"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${st === 'owned' && badges ? `<span class="mb">${badges}</span>` : ''}</button>
     </div>
     ${finButtons(c)}
     <div class="info"><b>${esc(c.name)}</b><small>${sub}</small></div></div>`;
@@ -454,20 +544,43 @@ function saveVariants() {
   varDirty = new Set();
 }
 let finFilter = '';          // 'normal' | 'reverse' | ... : show cards that come in this finish and I don't own yet
+
+// Finish buttons: a small card drawing for each finish, plus a label. No boxes.
+const CARD = '<rect class="cd" x="4" y="2" width="16" height="24" rx="2.5"/><rect class="wn" x="6.5" y="4.5" width="11" height="10" rx="1.2"/><path class="ln" d="M7.5 18h9M7.5 21.5h6"/>';
+const SPARK = '<path class="st" d="M12 5.4l1.2 3 3 1.1-3 1.1-1.2 3-1.2-3-3-1.1 3-1.1z"/>';
+const STAR = '<path class="st" d="M12 8.6l1.5 3 3.3.5-2.4 2.3.6 3.3-3-1.6-3 1.6.6-3.3-2.4-2.3 3.3-.5z"/>';
 const FIN_ICONS = {
-  normal: '<rect x="6" y="3" width="12" height="18" rx="2"/>',
-  holo: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M12 8l1.3 2.7L16 12l-2.7 1.3L12 16l-1.3-2.7L8 12l2.7-1.3z"/>',
-  reverse: '<rect x="6" y="3" width="12" height="18" rx="2" fill="currentColor" fill-opacity=".3"/><rect x="9" y="7" width="6" height="7" rx="1"/>',
+  normal: CARD,
+  holo: CARD + SPARK,
+  reverse: CARD,
+  full: CARD + SPARK,
+  firstEdition: '<circle class="cd" cx="12" cy="14" r="10"/><text class="tx" x="12" y="17.2">1st</text>',
+  wPromo: '<circle class="cd" cx="12" cy="14" r="10"/>' + STAR,
+  // extra finishes: the plain card plus a small mark in the picture area
+  pokeball: CARD + '<circle class="st" cx="12" cy="9.5" r="3.6"/><path class="st" d="M8.4 9.5h7.2"/><circle class="st" cx="12" cy="9.5" r="1"/>',
+  confetti: CARD + '<path class="st" d="M8.6 7l1.2 1.2M13.8 6.4l.2 1.7M15.6 10.4l-1.7.5M10.2 12l1.7-.4M8.2 10.8h.01M14.6 7.4h.01"/>',
+  crosshatch: CARD + '<path class="st" d="M7.6 11.6L11 6.2M10 13.4L15 6M13.4 14l3-4.4M6.8 8.6l3-3.4M15.4 13.2l1-1.6"/>',
+  cosmos: CARD + '<path class="st" d="M9 7.6h.01M13.6 6.8h.01M15.2 10.6h.01M11.2 11.6h.01M8.4 12.4h.01M12.2 8.8l.7 1.5 1.5.7-1.5.7-.7 1.5-.7-1.5-1.5-.7 1.5-.7z"/>',
+  crackedIce: CARD + '<path class="st" d="M7 10l3-2 1.6 3 3-1.4 1.8 3.4M10 8l.6-2.4M11.6 11l-.8 2.8M14.6 9.6l1.6-3"/>',
+  masterball: CARD + '<circle class="st" cx="12" cy="9.5" r="3.8"/><text class="tx" x="12" y="11.6">M</text>',
 };
+const FIN_SHORT = { normal: 'Standard', reverse: 'Reverse', holo: 'Holo', full: 'Full holo', firstEdition: '1st Ed', wPromo: 'Promo',
+  pokeball: 'Poké Ball', confetti: 'Confetti', crosshatch: 'Crosshatch', cosmos: 'Cosmos', crackedIce: 'Cracked ice', masterball: 'Master Ball' };
 function finButtons(c) {
   const v = variants.get(c.id); if (!v) return '';
   const f = fin.get(c.id) || {};
   const list = FINISHES.filter(([k]) => v[k]);
   if (!list.length) return '';
-  return '<div class="fins">' + list.map(([k, label]) => {
-    const inner = FIN_ICONS[k] ? `<svg viewBox="0 0 24 24" aria-hidden="true">${FIN_ICONS[k]}</svg>` : (k === 'firstEdition' ? '1st' : 'P');
-    return `<button class="fb ${k} ${f[k] === 'owned' ? 'on' : ''}" data-fin="${k}" title="${esc(label)}" aria-label="${esc(label)}" aria-pressed="${f[k] === 'owned'}">${inner}</button>`;
-  }).join('') + '</div>';
+  // Full holo = holo and reverse holo together. It is not a separate finish in the data: it lights up when both are owned.
+  if (v.holo && v.reverse) list.splice(list.findIndex(([k]) => k === 'holo') + 1, 0, ['full', 'Full holo (holo + reverse holo)']);
+  const btn = ([k, label], extra) => {
+    const on = k === 'full' ? f.holo === 'owned' && f.reverse === 'owned' : f[k] === 'owned';
+    return `<button class="fb ${k} ${extra ? 'xf' : ''} ${on ? 'on' : ''}" data-fin="${k}" title="${esc(label)}" aria-label="${esc(label)}" aria-pressed="${on}"><svg viewBox="0 0 24 28" aria-hidden="true">${FIN_ICONS[k]}</svg><span>${esc(FIN_SHORT[k])}</span></button>`;
+  };
+  const open = moreOpen.has(c.id) || EXTRA_KEYS.some(k => f[k] === 'owned');
+  return '<div class="fins">' + list.map(x => btn(x, false)).join('')
+    + `<button class="fb more" data-more="1" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} more finishes"><span class="plus" aria-hidden="true">${open ? '–' : '+'}</span><span>${open ? 'Less' : 'More'}</span></button></div>`
+    + (open ? '<div class="fins xtra">' + EXTRA.map(x => btn(x, true)).join('') + '</div>' : '');
 }
 
 // ---------- Finishes ----------
@@ -566,8 +679,13 @@ $('main').addEventListener('click', e => {
   const fb = e.target.closest('.fb');
   const btn = fb || e.target.closest('.act'); if (!btn) return;
   const cid = btn.closest('.card').dataset.id;
+  if (fb && fb.dataset.more) { moreOpen.has(cid) ? moreOpen.delete(cid) : moreOpen.add(cid); render(); return; }
   const card = cur?.cards.find(c => c.id === cid) || results?.cards.find(c => c.id === cid); if (!card) return;
-  if (fb) { const k = fb.dataset.fin; setFinish(card, k, (fin.get(card.id) || {})[k] === 'owned' ? 'none' : 'owned'); return; }
+  if (fb) {
+    const k = fb.dataset.fin, f = fin.get(card.id) || {};
+    if (k === 'full') { const st = f.holo === 'owned' && f.reverse === 'owned' ? 'none' : 'owned'; setFinish(card, 'holo', st).then(() => setFinish(card, 'reverse', st)); return; }
+    setFinish(card, k, f[k] === 'owned' ? 'none' : 'owned'); return;
+  }
   const want = btn.dataset.a;
   setStatus(card, owned.get(card.id)?.status === want ? 'none' : want);
 });
