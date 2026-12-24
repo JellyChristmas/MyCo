@@ -47,6 +47,28 @@
   .chip.f-o { border-color: var(--owned-text); color: var(--owned-text); font-weight: 600; }
   .chip.f-w { border-color: var(--wanted-text); color: var(--wanted-text); font-weight: 600; }
   .chip.on { background: var(--navy); color: var(--bg); border-color: var(--navy); font-weight: 700; }
+  /* Filter button, active filter tags and the filter panel */
+  .srow { display: flex; gap: 8px; }
+  .srow .searchbox { flex: 1; min-width: 0; }
+  .fbtn { flex: none; display: flex; align-items: center; gap: 6px; border: 0; background: var(--navy); color: var(--bg); font-weight: 700; font-size: 14px; border-radius: 12px; padding: 0 14px; }
+  .fbtn[hidden] { display: none; }
+  .fbtn:focus-visible, .tag:focus-visible, .fgo:focus-visible, .linkbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .fbtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+  .fcount { background: var(--wanted); color: var(--navy); border-radius: 999px; min-width: 20px; height: 20px; padding: 0 5px; display: grid; place-items: center; font-size: 12px; }
+  .fcount[hidden] { display: none; }
+  .act-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .act-tags[hidden] { display: none; }
+  .tag { border: 1px solid var(--navy); background: var(--card); color: var(--navy); font-weight: 600; font-size: 13px; border-radius: 999px; padding: 4px 8px 4px 12px; }
+  .tag i { font-style: normal; font-weight: 800; margin-left: 6px; }
+  #fsheet { position: fixed; inset: 0; z-index: 20; background: rgba(31,26,56,.55); display: flex; align-items: flex-end; }
+  #fsheet[hidden] { display: none; }
+  .fsbox { width: 100%; max-width: 520px; margin: 0 auto; background: var(--bg); border-radius: 20px 20px 0 0; padding: 14px 16px calc(env(safe-area-inset-bottom) + 16px); max-height: 85vh; overflow-y: auto; }
+  .fshead { display: flex; justify-content: space-between; align-items: center; }
+  .fshead b { font-size: 18px; }
+  .linkbtn { border: 0; background: none; color: var(--accent-text); font-weight: 700; font-size: 14px; text-decoration: underline; padding: 6px 0; }
+  .fsbox h3 { font-size: 12px; color: var(--muted); font-weight: 700; margin: 14px 0 6px; text-transform: uppercase; letter-spacing: .05em; }
+  .fsbox .chips { flex-wrap: wrap; overflow: visible; margin-top: 0; }
+  .fgo { width: 100%; margin-top: 16px; padding: 13px; border-radius: 12px; border: 0; background: var(--navy); color: var(--bg); font-size: 16px; font-weight: 700; }
   .stats { margin: 8px 0 0; font-size: 13px; color: var(--muted); font-weight: 600; }
   main { padding: 12px 12px calc(env(safe-area-inset-bottom) + 24px); }
   .msg { text-align: center; color: var(--muted); padding: 40px 16px; }
@@ -163,39 +185,55 @@
     <h1 id="title">Pokellect</h1>
     <span class="spacer"></span>
   </div>
-  <div class="searchbox">
+  <div class="srow"><div class="searchbox">
     <input id="q" class="search" type="search" placeholder="Search sets" autocomplete="off">
     <button id="clear" class="clear" type="button" aria-label="Clear search" hidden>
       <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button>
   </div>
-  <div class="chips" id="chips" hidden>
-    <button class="chip on" data-f="all">All</button>
-    <button class="chip f-o" data-f="owned">Owned</button>
-    <button class="chip" data-f="missing">Missing</button>
-    <button class="chip f-w" data-f="wanted">Wanted</button>
+  <button id="fbtn" class="fbtn" type="button" aria-haspopup="dialog" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filter<span id="fcount" class="fcount" hidden>0</span></button>
   </div>
-  <div class="chips" id="finf" hidden>
-    <button class="chip on" data-m="">All finishes</button>
-    <button class="chip" data-m="normal">Missing Standard</button>
-    <button class="chip" data-m="holo">Missing Holo</button>
-    <button class="chip" data-m="reverse">Missing Reverse holo</button>
-    <button class="chip" data-m="firstEdition">Missing 1st Edition</button>
-    <button class="chip" data-m="wPromo">Missing Promo</button>
-  </div>
-  <div class="chips" id="types" hidden>
-    <button class="chip on" data-t="">All types</button>
-    <button class="chip" data-t="pokemon">Pokémon</button>
-    <button class="chip" data-t="trainer">Trainer</button>
-    <button class="chip" data-t="item">Item</button>
-    <button class="chip" data-t="supporter">Supporter</button>
-    <button class="chip" data-t="stadium">Stadium</button>
-    <button class="chip" data-t="tool">Tool</button>
-    <button class="chip" data-t="energy">Energy</button>
-  </div>
+  <div id="active" class="act-tags" hidden></div>
   <p class="stats" id="stats"></p>
 </header>
 <main id="main"><div class="msg">Loading…</div></main>
+
+<div id="fsheet" hidden>
+  <div class="fsbox" role="dialog" aria-label="Filter">
+    <div class="fshead"><b>Filter</b><button id="fclear" class="linkbtn" type="button">Clear all</button></div>
+    <div id="secShow"><h3>Show</h3>
+      <div class="chips" id="chips">
+        <button class="chip on" data-f="all">All</button>
+        <button class="chip f-o" data-f="owned">Owned</button>
+        <button class="chip" data-f="missing">Missing</button>
+        <button class="chip f-w" data-f="wanted">Wanted</button>
+      </div>
+    </div>
+    <div id="secFin"><h3>Missing a finish</h3>
+      <div class="chips" id="finf">
+        <button class="chip on" data-m="">Any</button>
+        <button class="chip" data-m="normal">Standard</button>
+        <button class="chip" data-m="holo">Holo</button>
+        <button class="chip" data-m="reverse">Reverse holo</button>
+        <button class="chip" data-m="firstEdition">1st Edition</button>
+        <button class="chip" data-m="wPromo">Promo</button>
+      </div>
+    </div>
+    <div id="secType"><h3>Card type</h3>
+      <div class="chips" id="types">
+        <button class="chip on" data-t="">All</button>
+        <button class="chip" data-t="pokemon">Pokémon</button>
+        <button class="chip" data-t="trainer">Trainer</button>
+        <button class="chip" data-t="item">Item</button>
+        <button class="chip" data-t="supporter">Supporter</button>
+        <button class="chip" data-t="stadium">Stadium</button>
+        <button class="chip" data-t="tool">Tool</button>
+        <button class="chip" data-t="energy">Energy</button>
+      </div>
+    </div>
+    <button id="fgo" class="fgo" type="button">Show cards</button>
+  </div>
+</div>
 
 <script src="../config.js"></script>
 <script src="../common.js"></script>
@@ -302,9 +340,10 @@ const ownedIn = id => { let n = 0; for (const v of owned.values()) if (v.set_id 
 function render() {
   const inSet = !!setId;
   $('backhome').hidden = inSet; $('backsets').hidden = !inSet;
-  $('chips').hidden = !inSet;
-  $('types').hidden = !(inSet || query.trim());
-  $('finf').hidden = !inSet;
+  $('secShow').hidden = !inSet;
+  $('secType').hidden = !(inSet || query.trim());
+  $('secFin').hidden = !inSet;
+  updateFilterUI();
   $('q').placeholder = inSet ? 'Search this set by name or Pokédex number' : 'Search sets, cards or Pokédex number';
   $('title').textContent = inSet ? (cur?.name || setId) : 'Pokellect';
   inSet ? renderSet() : renderSets();
@@ -630,6 +669,7 @@ async function go() {
   setId = decodeURIComponent(location.hash.slice(1));
   query = ''; results = null; typeFilter = ''; finFilter = ''; prepSeq++; prepBusy = false; prepError = false; setIds = { num: null, numFor: undefined, type: null, typeFor: '', setFor: '' };
   $('q').value = ''; $('clear').hidden = true; filter = 'all';
+  $('fsheet').hidden = true; document.body.style.overflow = '';
   document.querySelectorAll('#types .chip').forEach(c => c.classList.toggle('on', c.dataset.t === ''));
   document.querySelectorAll('#finf .chip').forEach(c => c.classList.toggle('on', c.dataset.m === ''));
   document.querySelectorAll('#chips .chip').forEach(c => c.classList.toggle('on', c.dataset.f === 'all'));
@@ -689,6 +729,52 @@ $('main').addEventListener('click', e => {
   const want = btn.dataset.a;
   setStatus(card, owned.get(card.id)?.status === want ? 'none' : want);
 });
+
+// ---------- Filter panel: the Show / Missing a finish / Card type chips live in a panel opened by the Filter button ----------
+const TYPE_SHORT = { pokemon: 'Pokémon', trainer: 'Trainer', item: 'Item', supporter: 'Supporter', stadium: 'Stadium', tool: 'Tool', energy: 'Energy' };
+const SHOW_LABEL = { owned: 'Owned', missing: 'Missing', wanted: 'Wanted' };
+function activeFilters() {
+  const a = [];
+  if (setId && filter !== 'all') a.push({ k: 'show', t: SHOW_LABEL[filter] || filter });
+  if (setId && finFilter) a.push({ k: 'fin', t: 'Missing ' + finLabel(finFilter) });
+  if (typeFilter) a.push({ k: 'type', t: TYPE_SHORT[typeFilter] || typeFilter });
+  return a;
+}
+function syncChips() {
+  document.querySelectorAll('#chips .chip').forEach(c => c.classList.toggle('on', c.dataset.f === filter));
+  document.querySelectorAll('#finf .chip').forEach(c => c.classList.toggle('on', c.dataset.m === finFilter));
+  document.querySelectorAll('#types .chip').forEach(c => c.classList.toggle('on', c.dataset.t === typeFilter));
+}
+function updateFilterUI() {
+  const can = !!setId || !!query.trim(), a = activeFilters();
+  $('fbtn').hidden = !can;
+  $('fcount').textContent = a.length; $('fcount').hidden = !a.length;
+  $('active').hidden = !can || !a.length;
+  $('active').innerHTML = a.map(x => `<button class="tag" type="button" data-k="${x.k}" aria-label="Remove filter ${esc(x.t)}">${esc(x.t)}<i aria-hidden="true">✕</i></button>`).join('');
+  if (!$('fsheet').hidden) {
+    const n = setId ? (cur && !prepBusy && !prepError ? visibleCards().length : null) : (results && !results.loading && !results.error ? results.total : null);
+    $('fgo').textContent = n === null ? 'Show cards' : `Show ${n} card${n === 1 ? '' : 's'}`;
+  }
+}
+function openFilter(open) {
+  $('fsheet').hidden = !open; $('fbtn').setAttribute('aria-expanded', String(open));
+  document.body.style.overflow = open ? 'hidden' : '';
+  if (open) { syncChips(); updateFilterUI(); $('fgo').focus(); } else $('fbtn').focus();
+}
+function clearFilter(keys) {
+  const hadType = !!typeFilter;
+  if (keys.includes('show')) filter = 'all';
+  if (keys.includes('fin')) finFilter = '';
+  if (keys.includes('type')) typeFilter = '';
+  syncChips(); saveView();
+  keys.includes('type') && hadType ? runSearch() : render();
+}
+$('fbtn').addEventListener('click', () => openFilter(true));
+$('fgo').addEventListener('click', () => openFilter(false));
+$('fclear').addEventListener('click', () => clearFilter(['show', 'fin', 'type']));
+$('fsheet').addEventListener('click', e => { if (e.target.id === 'fsheet') openFilter(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('fsheet').hidden) openFilter(false); });
+$('active').addEventListener('click', e => { const b = e.target.closest('.tag'); if (b) clearFilter([b.dataset.k]); });
 
 // A newer version of MyCo was installed: reload once to use it, without cutting off a save.
 MyCo.registerSW('../sw.js', { onNewVersion: () => {
