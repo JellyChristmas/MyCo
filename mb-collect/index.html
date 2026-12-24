@@ -29,8 +29,9 @@
   .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 8px; }
   .top h1 { flex: 1; text-align: center; }
   h1 { margin: 0; font-size: 20px; }
-  .signout { border: 1px solid var(--field); background: transparent; color: var(--muted);
-    border-radius: 999px; padding: 6px 12px; font-size: 13px; text-decoration: none; }
+  .pill { border: 0; background: var(--accent); color: #fff; font-weight: 700;
+    border-radius: 999px; padding: 7px 14px; font-size: 13px; text-decoration: none; }
+  .pill.out { background: var(--wanted-line); }
   .search { width: 100%; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--field);
     background: var(--card); color: var(--text); font-size: 16px; }
   .search:focus { outline: 2px solid var(--accent); }
@@ -44,32 +45,38 @@
   .clear svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
   .chips { display: flex; gap: 8px; margin-top: 8px; overflow-x: auto; padding-bottom: 2px; }
   .chip { flex: none; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--field);
-    background: transparent; color: var(--muted); font-size: 14px; }
-  .chip.on { background: var(--navy); color: var(--bg); border-color: var(--navy); font-weight: 600; }
+    background: var(--card); color: var(--muted); font-size: 14px; }
+  .chip.f-o { border-color: var(--owned-text); color: var(--owned-text); font-weight: 600; }
+  .chip.f-w { border-color: var(--wanted-text); color: var(--wanted-text); font-weight: 600; }
+  .chip.f-x { border-color: var(--accent-text); color: var(--accent-text); font-weight: 600; }
+  .chip.on { background: var(--navy); color: var(--bg); border-color: var(--navy); font-weight: 700; }
   .stats { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
   main { padding: 12px 12px calc(env(safe-area-inset-bottom) + 24px); }
   .group { margin: 4px 0 18px; }
-  .group h2 { font-size: 15px; margin: 6px 2px 8px; display: flex; justify-content: space-between; align-items: baseline; }
-  .group h2 span { font-weight: 400; font-size: 13px; color: var(--muted); }
+  .group h2 { font-size: 15px; margin: 6px 0 10px; display: flex; justify-content: space-between; align-items: baseline;
+    background: var(--accent); color: #fff; border-radius: 12px; padding: 8px 12px; }
+  .group h2 span { font-weight: 600; font-size: 13px; color: #fff; }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .card { background: var(--card); border-radius: 14px; overflow: hidden; border: 2px solid var(--line);
-    padding: 0; color: inherit; }
-  .card.owned { border-color: var(--owned); }
-  .card.wanted { border-color: var(--wanted-line); }
+  .card { background: var(--card); border-radius: 14px; overflow: hidden; border: 0; border-top: 6px solid var(--line);
+    padding: 0; color: inherit; box-shadow: 0 1px 0 rgba(31,26,56,.12); }
+  .card.owned { border-top-color: var(--owned); }
+  .card.wanted { border-top-color: var(--wanted-line); }
   .pic { position: relative; aspect-ratio: 1 / 1; background: rgba(31,26,56,.04); display: grid; place-items: center; }
   .pic img { width: 100%; height: 100%; object-fit: contain; opacity: 1; filter: none; }
   .pic .noimg { color: var(--muted); font-size: 13px; }
   .badge { position: absolute; bottom: 6px; left: 6px; font-size: 11px; font-weight: 700; padding: 3px 8px;
     border-radius: 999px; background: var(--navy); color: var(--bg); }
-  .act { position: absolute; top: 6px; width: 42px; height: 42px; border-radius: 50%; border: 0; padding: 0;
-    background: var(--navy); color: var(--bg); display: grid; place-items: center; cursor: pointer; }
-  .act.heart { left: 6px; } .act.check { right: 6px; }
+  /* Action buttons: heart is terracotta, check is green. Selected = dark ring + filled icon (never color alone). */
+  .act { position: absolute; top: 8px; width: 42px; height: 42px; border-radius: 50%; border: 0; padding: 0;
+    display: grid; place-items: center; cursor: pointer; }
+  .act.heart { left: 8px; background: var(--wanted); color: var(--navy); }
+  .act.check { right: 8px; background: var(--owned); color: #fff; }
   .act svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2;
     stroke-linecap: round; stroke-linejoin: round; }
   .act.check svg { stroke-width: 3; }
-  .act.heart.on { background: var(--wanted); color: var(--navy); }
+  .act.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--navy); }
   .act.heart.on svg { fill: currentColor; }
-  .act.check.on { background: var(--owned); color: #fff; }
+  .act.check.on svg { stroke-width: 3.8; }
   .info { padding: 8px 10px 10px; }
   .info b { display: block; font-size: 15px; }
   .info small { color: var(--muted); font-size: 12px; }
@@ -88,21 +95,23 @@
   .sheetbox h3 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 18px 0 6px; text-transform: uppercase; letter-spacing: .04em; }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
   .row input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--accent); flex: none; }
-  .mini { border: 1px solid var(--accent-text); background: transparent; color: var(--accent-text); border-radius: 999px; padding: 6px 12px; font-size: 13px; margin-left: 6px; }
-  .mini:disabled { border-color: var(--field); color: var(--muted); }
+  .mini { border: 0; color: #fff; font-weight: 700; border-radius: 999px; padding: 7px 13px; font-size: 13px; margin-left: 6px; }
+  .mini.w { background: var(--wanted-line); }
+  .mini.o { background: var(--owned); }
+  .mini:disabled { background: transparent; border: 1px solid var(--field); color: var(--muted); font-weight: 400; }
   .hint { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
-  .btn { width: 100%; margin-top: 14px; padding: 13px; border-radius: 12px; border: 1px solid var(--navy);
-    font-size: 16px; font-weight: 600; background: var(--navy); color: var(--bg); }
-  .btn.alt { background: transparent; color: var(--navy); margin-top: 10px; }
+  .btn { width: 100%; margin-top: 14px; padding: 13px; border-radius: 12px; border: 0;
+    font-size: 16px; font-weight: 700; background: var(--accent); color: #fff; }
+  .btn.alt { background: var(--wanted-line); color: #fff; margin-top: 18px; }
 </style>
 </head>
 <body>
 
 <header>
   <div class="top">
-    <a id="back" class="signout" href="../index.html">‹ MyCo</a>
+    <a id="back" class="pill" href="../index.html">‹ MyCo</a>
     <h1>MB Collect</h1>
-    <button id="settings" class="signout" type="button">Settings</button>
+    <button id="settings" class="pill" type="button">Settings</button>
   </div>
   <div class="searchbox">
     <input id="q" class="search" type="search" placeholder="Search a figure or a collection" autocomplete="off">
@@ -112,10 +121,10 @@
   </div>
   <div class="chips" id="chips">
     <button class="chip on" data-f="all">All</button>
-    <button class="chip" data-f="owned">Owned</button>
+    <button class="chip f-o" data-f="owned">Owned</button>
     <button class="chip" data-f="missing">Missing</button>
-    <button class="chip" data-f="wanted">Wanted</button>
-    <button class="chip" data-f="others">Others want</button>
+    <button class="chip f-w" data-f="wanted">Wanted</button>
+    <button class="chip f-x" data-f="others">Others want</button>
     <button class="chip" data-f="secret">Secrets</button>
   </div>
   <button id="personchip" class="chip on person" type="button" hidden></button>
@@ -125,7 +134,7 @@
 
 <div id="sheet" hidden>
   <div class="sheetbox" role="dialog" aria-label="Settings">
-    <div class="sheethead"><b>Settings</b><button id="sheetclose" class="signout" type="button">Close</button></div>
+    <div class="sheethead"><b>Settings</b><button id="sheetclose" class="pill" type="button">Close</button></div>
     <div id="sheetbody"></div>
   </div>
 </div>
@@ -287,8 +296,8 @@ function renderSettings() {
   if (!others.length) h += '<p class="hint">No one else has signed up yet.</p>';
   for (const p of others) {
     h += `<div class="row"><span>${esc(p.username)}</span><span>
-      <button class="mini" data-uid="${p.user_id}" data-kind="wanted" ${p.share_wanted ? '' : 'disabled'}>${p.share_wanted ? 'Wanted' : 'Wanted: private'}</button>
-      <button class="mini" data-uid="${p.user_id}" data-kind="owned" ${p.share_owned ? '' : 'disabled'}>${p.share_owned ? 'Owned' : 'Owned: private'}</button></span></div>`;
+      <button class="mini w" data-uid="${p.user_id}" data-kind="wanted" ${p.share_wanted ? '' : 'disabled'}>${p.share_wanted ? 'Wanted' : 'Wanted: private'}</button>
+      <button class="mini o" data-uid="${p.user_id}" data-kind="owned" ${p.share_owned ? '' : 'disabled'}>${p.share_owned ? 'Owned' : 'Owned: private'}</button></span></div>`;
   }
   h += '<button class="btn alt" type="button" data-a="signout">Sign out</button>';
   $('sheetbody').innerHTML = h;
@@ -334,7 +343,7 @@ function restoreView() {
     if (v) { query = v.query || ''; filter = v.filter || 'all'; }
   } catch {}
   $('q').value = query; $('clear').hidden = !query;
-  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.f === filter));
+  document.querySelectorAll('#chips .chip').forEach(c => c.classList.toggle('on', c.dataset.f === filter));
 }
 
 $('q').addEventListener('input', e => { query = e.target.value; $('clear').hidden = !query; saveView(); render(); });
@@ -344,7 +353,7 @@ $('clear').addEventListener('click', () => {
 $('chips').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   filter = b.dataset.f; saveView();
-  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b));
+  document.querySelectorAll('#chips .chip').forEach(c => c.classList.toggle('on', c === b));
   render();
 });
 $('main').addEventListener('click', e => {
