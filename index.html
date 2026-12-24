@@ -2,16 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>MyCo</title>
+<title>Pokellect</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#E3DFDE">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MyCo">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="myco-logo.png">
-<link rel="icon" href="myco-logo.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../myco-logo.png">
+<link rel="icon" href="../pokellect-icon.png">
 <style>
   :root {
     /* Palette: 1 #E3DFDE (primary), 2 #A77464, 3 #1F1A38, 4 #5B7553, 5 #2274A5. Darker/lighter shades only where contrast needs them. */
@@ -24,136 +24,772 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
     font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { position: -webkit-sticky; position: sticky; top: 0; z-index: 5; background: var(--bg);
+    padding: calc(env(safe-area-inset-top) + 10px) 12px 8px; border-bottom: 1px solid var(--line); }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 8px; }
+  .top h1 { flex: 1; text-align: center; margin: 0; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pill { border: 0; background: var(--accent); color: #fff; font-weight: 700;
-    border-radius: 999px; padding: 7px 14px; font-size: 13px; text-decoration: none; }
-  .pill.out { background: var(--wanted-line); }
-
-  /* Sign-in screen */
-  #auth, #home { display: none; }
-  body:not(.authed) #auth { display: block; }
-  body.authed #home { display: block; }
-  #auth { min-height: 100vh; padding: calc(env(safe-area-inset-top) + 48px) 20px 24px; max-width: 420px; margin: 0 auto; }
-  #auth .logo { width: 104px; height: 104px; border-radius: 24px; display: block; margin: 0 0 14px; }
-  #auth h1 { font-size: 26px; margin: 0 0 4px; }
-  #auth p.sub { color: var(--muted); margin: 0 0 20px; }
-  #auth label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
-  #auth input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--field);
+    border-radius: 999px; padding: 7px 14px; font-size: 13px; text-decoration: none; min-width: 74px; text-align: center; }
+  .spacer { min-width: 74px; }
+  .searchbox { position: relative; }
+  .search { width: 100%; padding: 11px 46px 11px 14px; border-radius: 12px; border: 1px solid var(--field);
     background: var(--card); color: var(--text); font-size: 16px; }
-  #auth input:focus { outline: 2px solid var(--accent); }
-  .btn { width: 100%; margin-top: 14px; padding: 13px; border-radius: 12px; border: 0;
-    font-size: 16px; font-weight: 700; background: var(--accent); color: #fff; }
-  .btn:disabled { opacity: .5; }
-  #authmsg { min-height: 22px; margin-top: 14px; font-size: 14px; color: var(--wanted-text); }
+  .search:focus { outline: 2px solid var(--accent); }
+  .search::-webkit-search-cancel-button, .search::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+  .clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px;
+    border: 0; border-radius: 50%; background: var(--line); color: var(--text); display: grid; place-items: center; padding: 0; }
+  .clear[hidden] { display: none; }
+  .clear svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+  .chips { display: flex; gap: 8px; margin-top: 8px; overflow-x: auto; padding-bottom: 2px; }
+  .chips[hidden] { display: none; }
+  .chip { flex: none; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--field);
+    background: var(--card); color: var(--muted); font-size: 14px; }
+  .chip.f-o { border-color: var(--owned-text); color: var(--owned-text); font-weight: 600; }
+  .chip.f-w { border-color: var(--wanted-text); color: var(--wanted-text); font-weight: 600; }
+  .chip.on { background: var(--navy); color: var(--bg); border-color: var(--navy); font-weight: 700; }
+  /* Filter button, active filter tags and the filter panel */
+  .srow { display: flex; gap: 8px; }
+  .srow .searchbox { flex: 1; min-width: 0; }
+  .fbtn { flex: none; display: flex; align-items: center; gap: 6px; border: 0; background: var(--navy); color: var(--bg); font-weight: 700; font-size: 14px; border-radius: 12px; padding: 0 14px; }
+  .fbtn[hidden] { display: none; }
+  .fbtn:focus-visible, .tag:focus-visible, .fgo:focus-visible, .linkbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .fbtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+  .fcount { background: var(--wanted); color: var(--navy); border-radius: 999px; min-width: 20px; height: 20px; padding: 0 5px; display: grid; place-items: center; font-size: 12px; }
+  .fcount[hidden] { display: none; }
+  .act-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .act-tags[hidden] { display: none; }
+  .tag { border: 1px solid var(--navy); background: var(--card); color: var(--navy); font-weight: 600; font-size: 13px; border-radius: 999px; padding: 4px 8px 4px 12px; }
+  .tag i { font-style: normal; font-weight: 800; margin-left: 6px; }
+  #fsheet { position: fixed; inset: 0; z-index: 20; background: rgba(31,26,56,.55); display: flex; align-items: flex-end; }
+  #fsheet[hidden] { display: none; }
+  .fsbox { width: 100%; max-width: 520px; margin: 0 auto; background: var(--bg); border-radius: 20px 20px 0 0; padding: 14px 16px calc(env(safe-area-inset-bottom) + 16px); max-height: 85vh; overflow-y: auto; }
+  .fshead { display: flex; justify-content: space-between; align-items: center; }
+  .fshead b { font-size: 18px; }
+  .linkbtn { border: 0; background: none; color: var(--accent-text); font-weight: 700; font-size: 14px; text-decoration: underline; padding: 6px 0; }
+  .fsbox h3 { font-size: 12px; color: var(--muted); font-weight: 700; margin: 14px 0 6px; text-transform: uppercase; letter-spacing: .05em; }
+  .fsbox .chips { flex-wrap: wrap; overflow: visible; margin-top: 0; }
+  .fgo { width: 100%; margin-top: 16px; padding: 13px; border-radius: 12px; border: 0; background: var(--navy); color: var(--bg); font-size: 16px; font-weight: 700; }
+  .stats { margin: 8px 0 0; font-size: 13px; color: var(--muted); font-weight: 600; }
+  main { padding: 12px 12px calc(env(safe-area-inset-bottom) + 24px); }
+  .msg { text-align: center; color: var(--muted); padding: 40px 16px; }
+  .sec { font-size: 15px; margin: 6px 0 10px; background: var(--accent); color: #fff; border-radius: 12px; padding: 8px 12px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 8px 2px 14px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  @media (min-width: 600px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
-  /* App picker: bento. The first app is the big tile; the others are half-width tiles in palette colors. */
-  #home { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 24px); }
-  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-  .top .brand { display: flex; align-items: center; gap: 10px; }
-  .top .mark { width: 34px; height: 34px; display: block; }
-  .top h1 { margin: 0; font-size: 22px; }
-  .hello { color: var(--muted); font-size: 14px; margin: 2px 0 18px; }
-  .bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .tile { display: flex; text-decoration: none; color: #fff; border-radius: 22px; padding: 16px; position: relative; }
-  a.tile:active { transform: scale(.98); }
-  .tile .ic { background: var(--bg); border-radius: 18px; padding: 8px; flex: none; display: grid; place-items: center; }
-  .tile .ic img { display: block; width: 100%; height: 100%; }
-  .tile b { display: block; font-size: 17px; }
-  .tile small { display: block; font-size: 13px; margin-top: 2px; }
-  .tile.big { grid-column: 1 / 3; align-items: center; gap: 16px; background: var(--owned); }
-  .tile.big .ic { width: 84px; height: 84px; }
-  .tile.big b { font-size: 21px; }
-  .tile.sm { flex-direction: column; justify-content: space-between; gap: 10px; min-height: 150px; }
-  .tile.sm .ic { width: 62px; height: 62px; border-radius: 16px; }
-  .tile.c1 { background: var(--accent); }
-  .tile.c2 { background: var(--wanted-line); }
-  .tile.c0 { background: var(--owned); }
-  .tile.soon { opacity: .75; }
-  .tile .soonbadge { position: absolute; top: 12px; right: 12px; font-size: 11px; font-weight: 700; padding: 3px 9px;
-    border-radius: 999px; background: var(--bg); color: var(--navy); }
-  .tile.more { border: 2px dashed var(--field); background: transparent; color: var(--muted); align-items: flex-start; justify-content: flex-end; font-size: 13px; }
+  /* Sets */
+  .set { display: block; width: 100%; text-align: center; background: var(--card); color: inherit; border: 0; border-top: 6px solid var(--line);
+    border-radius: 16px; padding: 12px 10px 12px; box-shadow: 0 1px 0 rgba(31,26,56,.12); }
+  .set:active { border-top-color: var(--accent); }
+  .set.done { border-top-color: var(--owned); }
+  .logo { height: 56px; display: grid; place-items: center; margin-bottom: 8px; }
+  .logo img { max-width: 100%; max-height: 56px; object-fit: contain; }
+  .set b { display: block; font-size: 15px; }
+  .set small { color: var(--muted); font-size: 12px; }
+  .bar { height: 6px; border-radius: 999px; background: var(--line); margin-top: 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--owned); }
+
+  /* Cards */
+  .card { background: var(--card); border-radius: 14px; overflow: hidden; border: 0; border-top: 6px solid var(--line);
+    box-shadow: 0 1px 0 rgba(31,26,56,.12); }
+  .card.owned { border-top-color: var(--owned); }
+  .card.wanted { border-top-color: var(--wanted-line); }
+  .pic { position: relative; aspect-ratio: 5 / 7; background: #1f1a3812; display: grid; place-items: center; text-align: center; }
+  .pic img { width: 100%; height: 100%; object-fit: contain; opacity: 1; filter: none; }
+  .pic .noimg { color: var(--muted); font-size: 13px; padding: 8px; }
+  /* Action buttons: heart is terracotta, check is green. Selected = dark ring + filled icon (never color alone). */
+  .act { position: absolute; top: 8px; width: 42px; height: 42px; border-radius: 50%; border: 0; padding: 0;
+    display: grid; place-items: center; }
+  .act.heart { left: 8px; background: var(--wanted); color: var(--navy); }
+  .act.check { right: 8px; background: var(--owned); color: #fff; }
+  .act svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .act.check svg { stroke-width: 3; }
+  .act.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--navy); }
+  .act.heart.on svg { fill: currentColor; }
+  .act.check.on svg { stroke-width: 3.8; }
+  .info { padding: 8px 10px 10px; }
+  .info b { display: block; font-size: 14px; }
+  .info small { color: var(--muted); font-size: 12px; }
+  :root { --shine: linear-gradient(135deg, #F3E3A2, #E6B8C8, #A9D2EA, #BFE3C6); }
+  .fin { color: var(--owned-text); font-size: 12px; margin-top: 2px; }
+
+  /* Finish buttons under the picture: no boxes. A small card drawing and a label each.
+     Standard = plain card. Holo = sparkle in the picture area. Reverse = shaded card body, empty picture area.
+     Off = outline in gray. On = filled in, dark outline, bold label and a green bar. */
+  .fins { display: flex; gap: 2px; padding: 6px 4px 0; flex-wrap: wrap; justify-content: center; }
+  .fb { border: 0; background: none; padding: 4px 2px 3px; min-width: 56px; color: var(--muted); display: flex; flex-direction: column;
+    align-items: center; gap: 2px; font: 700 10px/1.1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .fb:focus-visible { outline: 2px solid var(--accent); border-radius: 8px; }
+  .fb svg { width: 34px; height: 40px; display: block; overflow: visible; }
+  .fb svg .cd { fill: none; stroke: currentColor; stroke-width: 1.7; }
+  .fb svg .wn { fill: none; stroke: currentColor; stroke-width: 1.5; }
+  .fb svg .ln { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+  .fb svg .st { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
+  .fb svg .tx { fill: currentColor; font: 800 8.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-anchor: middle; }
+  .fb.reverse svg .cd { fill: rgba(90, 85, 112, .28); }
+  .fb.reverse svg .wn { fill: var(--card); }
+  .fb.on { color: var(--navy); }
+  .fb.on::after { content: ''; display: block; width: 18px; height: 3px; border-radius: 2px; background: var(--owned); margin-top: 1px; }
+  .fb.on svg .cd, .fb.on svg .wn, .fb.on svg .st { stroke: var(--navy); }
+  .fb.normal.on svg .cd { fill: var(--owned); }
+  .fb.normal.on svg .wn { fill: var(--card); }
+  .fb.normal.on svg .ln { stroke: var(--card); }
+  .fb.holo.on svg .cd { fill: var(--card); }
+  .fb.holo.on svg .wn { fill: url(#shine); }
+  .fb.holo.on svg .st { fill: var(--navy); }
+  .fb.holo.on svg .ln { stroke: var(--navy); }
+  .fb.reverse.on svg .cd { fill: url(#shine); }
+  .fb.reverse.on svg .wn { fill: var(--card); }
+  .fb.reverse.on svg .ln { stroke: var(--navy); }
+  .fb.full svg .cd { fill: rgba(90, 85, 112, .28); }
+  .fb.full svg .wn { fill: var(--card); }
+  .fb.full.on svg .cd, .fb.full.on svg .wn { fill: url(#shine); }
+  .fb.full.on svg .st { fill: var(--navy); }
+  .fb.full.on svg .ln { stroke: var(--navy); }
+  .fb.firstEdition.on svg .cd, .fb.wPromo.on svg .cd { fill: url(#shine); }
+  .fb.on svg .tx { fill: var(--navy); }
+  .fb.wPromo.on svg .st { fill: var(--navy); }
+  /* Extra finishes (under "+ More"): the card turns shiny when owned, the mark inside the picture area is drawn in navy */
+  .fb.xf svg .st { stroke-width: 1.2; }
+  .fb.xf.on svg .cd { fill: url(#shine); }
+  .fb.xf.on svg .wn { fill: var(--card); }
+  .fb.xf.on svg .ln { stroke: var(--navy); }
+  .fb.more { min-width: 48px; }
+  .fb.more .plus { width: 34px; height: 40px; display: grid; place-items: center; font: 800 22px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--accent-text); }
+  .fb.more { color: var(--accent-text); }
+  .fins.xtra { padding-top: 2px; border-top: 1px dashed var(--line); margin: 4px 8px 0; }
+  /* 1st Edition and Promo show as small circles inside the check circle */
+  .act.check.xb { width: 58px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+  .act.check.xb > svg { width: 20px; height: 20px; }
+  .mb { display: flex; gap: 3px; }
+  .mc { width: 19px; height: 19px; border-radius: 50%; background: var(--card); border: 1.3px solid var(--navy); color: var(--navy);
+    display: grid; place-items: center; font: 800 9px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .act.check.xb .mc svg { width: 11px; height: 11px; fill: var(--navy); stroke: var(--navy); stroke-width: 1.2; stroke-linejoin: round; }
+  /* top-right check = coolest finish owned: standard = green; reverse = green with shiny outline; holo = shiny fill; full holo, special patterns, 1st Ed and Promo = shiny fill with green outline (the last two add their circles) */
+  .act.check.on.sf { background: var(--shine); color: var(--navy); }
+  .act.check.on.sl { border: 3px solid transparent; background: linear-gradient(var(--owned), var(--owned)) padding-box, var(--shine) border-box; color: #fff; }
+  .act.check.on.sf.sl { border: 3px solid transparent; background: var(--shine) padding-box, linear-gradient(var(--owned), var(--owned)) border-box; color: var(--navy); }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#F3E3A2"/><stop offset=".35" stop-color="#E6B8C8"/><stop offset=".7" stop-color="#A9D2EA"/><stop offset="1" stop-color="#BFE3C6"/>
+  </linearGradient>
+</defs></svg>
 
-<section id="auth">
-  <img class="logo" src="myco-logo.png" alt="">
-  <h1>MyCo</h1>
-  <p class="sub">Sign in with your username and PIN.</p>
-  <form id="authform">
-    <label for="username">Username</label>
-    <input id="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" required>
-    <label for="pin">PIN (4 to 8 digits)</label>
-    <input id="pin" type="password" autocomplete="current-password" inputmode="numeric" pattern="[0-9]*" maxlength="8" required>
-    <button id="signin" class="btn" type="submit">Sign in</button>
-  </form>
-  <div id="authmsg" role="status"></div>
-</section>
-
-<section id="home">
+<header>
   <div class="top">
-    <div class="brand"><img class="mark" src="myco-icon.png" alt=""><h1>MyCo</h1></div>
-    <button id="signout" class="pill out" type="button">Sign out</button>
+    <a id="backhome" class="pill" href="../index.html">‹ MyCo</a>
+    <button id="backsets" class="pill" type="button" hidden>‹ Sets</button>
+    <h1 id="title">Pokellect</h1>
+    <span class="spacer"></span>
   </div>
-  <p class="hello" id="hello"></p>
-  <div class="bento" id="tiles"></div>
-</section>
+  <div class="srow"><div class="searchbox">
+    <input id="q" class="search" type="search" placeholder="Search sets" autocomplete="off">
+    <button id="clear" class="clear" type="button" aria-label="Clear search" hidden>
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <button id="fbtn" class="fbtn" type="button" aria-haspopup="dialog" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filter<span id="fcount" class="fcount" hidden>0</span></button>
+  </div>
+  <div id="active" class="act-tags" hidden></div>
+  <p class="stats" id="stats"></p>
+</header>
+<main id="main"><div class="msg">Loading…</div></main>
 
-<script src="config.js"></script>
-<script src="common.js"></script>
+<div id="fsheet" hidden>
+  <div class="fsbox" role="dialog" aria-label="Filter">
+    <div class="fshead"><b>Filter</b><button id="fclear" class="linkbtn" type="button">Clear all</button></div>
+    <div id="secShow"><h3>Show</h3>
+      <div class="chips" id="chips">
+        <button class="chip on" data-f="all">All</button>
+        <button class="chip f-o" data-f="owned">Owned</button>
+        <button class="chip" data-f="missing">Missing</button>
+        <button class="chip f-w" data-f="wanted">Wanted</button>
+      </div>
+    </div>
+    <div id="secFin"><h3>Missing a finish</h3>
+      <div class="chips" id="finf">
+        <button class="chip on" data-m="">Any</button>
+        <button class="chip" data-m="normal">Standard</button>
+        <button class="chip" data-m="holo">Holo</button>
+        <button class="chip" data-m="reverse">Reverse holo</button>
+        <button class="chip" data-m="firstEdition">1st Edition</button>
+        <button class="chip" data-m="wPromo">Promo</button>
+      </div>
+    </div>
+    <div id="secType"><h3>Card type</h3>
+      <div class="chips" id="types">
+        <button class="chip on" data-t="">All</button>
+        <button class="chip" data-t="pokemon">Pokémon</button>
+        <button class="chip" data-t="trainer">Trainer</button>
+        <button class="chip" data-t="item">Item</button>
+        <button class="chip" data-t="supporter">Supporter</button>
+        <button class="chip" data-t="stadium">Stadium</button>
+        <button class="chip" data-t="tool">Tool</button>
+        <button class="chip" data-t="energy">Energy</button>
+      </div>
+    </div>
+    <button id="fgo" class="fgo" type="button">Show cards</button>
+  </div>
+</div>
+
+<script src="../config.js"></script>
+<script src="../common.js"></script>
 <script>
+// Sign-in is handled by MyCo (../common.js). If nobody is signed in, go to the MyCo sign-in screen.
+if (!MyCo.session) location.replace('../index.html');
+MyCo.onSignedOut(() => location.replace('../index.html'));
+
+const TCG = 'https://api.tcgdex.net/v2/en';
+const api = MyCo.api;
+const S = () => MyCo.session;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const VIEW_KEY = 'pokellect_view';
 
-// Add a new app here: one line. Set ready:true and href once it is built.
-// The first app is the big tile. The others get palette colors in turn (blue, terracotta, green, ...).
-const APPS = [
-  { name: 'MB Collect', desc: 'Figures', icon: 'mb-collect-icon.png', href: 'mb-collect/index.html', ready: true },
-  { name: 'Pokellect',  desc: 'Pokémon cards', icon: 'pokellect-icon.png', href: 'pokellect/index.html', ready: true },
-];
+let sets = [];                 // [{id,name,logo,total}]
+let cur = null;                // {id,name,cards:[{id,localId,name,image}]}
+let owned = new Map();         // card_id -> {status,set_id}
+let fin = new Map();           // card_id -> {finish: status}
+const FINISHES = [['normal', 'Standard'], ['reverse', 'Reverse holo'], ['holo', 'Holo'], ['firstEdition', '1st Edition'], ['wPromo', 'Promo stamp']];
+// Extra finishes: TCGdex does not say which cards have them, so they are manual toggles under "+ More".
+const EXTRA = [['pokeball', 'Poké Ball'], ['confetti', 'Confetti holo'], ['crosshatch', 'Crosshatch holo'], ['cosmos', 'Cosmos holo'], ['crackedIce', 'Cracked ice holo'], ['masterball', 'Master Ball']];
+const EXTRA_KEYS = EXTRA.map(e => e[0]);
+const moreOpen = new Set();    // cards whose "+ More" row is open (this visit only)
+const finLabel = k => (FINISHES.concat(EXTRA).find(f => f[0] === k) || [k, k])[1];
+let setId = '', filter = 'all', query = '';
+let saves = 0, lastLoad = 0, pendingReload = false;
 
-function renderTiles() {
-  let small = 0;
-  const html = APPS.map((a, i) => {
-    const inner = `<span class="ic"><img src="${a.icon}" alt=""></span><span><b>${esc(a.name)}</b><small>${esc(a.desc)}</small></span>`;
-    const cls = i === 0 ? 'big' : 'sm c' + (1 + (small++ % 3));
-    return a.ready
-      ? `<a class="tile ${cls}" href="${a.href}">${inner}</a>`
-      : `<div class="tile ${cls} soon" aria-disabled="true"><span class="soonbadge">Soon</span>${inner}</div>`;
-  }).join('');
-  $('tiles').innerHTML = html + '<div class="tile more sm">More apps later</div>';
+// Offline copy of the person's marks: the key ends with the person's id so MyCo clears it on sign out.
+const cacheKey = () => 'pokellect_owned_v1_' + S().user.id;
+const finKey = () => 'pokellect_fin_v1_' + S().user.id;
+const setsKey = 'pokellect_sets_v1';
+const setCacheKey = id => 'pokellect_set_v1_' + id;
+
+async function tcg(path) {
+  const r = await fetch(TCG + path);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+const getCache = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+const putCache = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+// ---------- Data ----------
+async function loadSets() {
+  try {
+    const list = await tcg('/sets');
+    sets = list.map(s => ({ id: s.id, name: s.name, logo: s.logo || '', symbol: s.symbol || '', total: s.cardCount?.total || s.cardCount?.official || 0 })).reverse();
+    putCache(setsKey, sets);
+  } catch { sets = getCache(setsKey) || sets; }
 }
 
-function show() {
-  const s = MyCo.session;
-  document.body.classList.toggle('authed', !!s);
-  if (s) $('hello').textContent = 'Hi, ' + (s.user.name || '');
-  else $('pin').value = '';
+async function loadCurrentSet(silent) {
+  if (!setId) { cur = null; return; }
+  try {
+    const d = await tcg('/sets/' + encodeURIComponent(setId));
+    cur = { id: d.id, name: d.name, cards: (d.cards || []).map(c => ({ id: c.id, localId: c.localId, name: c.name, image: c.image || '' })) };
+    putCache(setCacheKey(setId), cur);
+  } catch {
+    if (silent && cur && cur.id === setId) return;
+    cur = getCache(setCacheKey(setId));
+  }
 }
 
-$('authform').addEventListener('submit', async e => {
-  e.preventDefault();
-  $('signin').disabled = true; $('authmsg').textContent = '';
-  try { await MyCo.signIn($('username').value, $('pin').value); $('pin').value = ''; show(); }
-  catch (err) { $('authmsg').textContent = err.message; }
-  finally { $('signin').disabled = false; }
-});
-$('signout').addEventListener('click', () => MyCo.signOut());
-MyCo.onSignedOut(show);
+async function loadOwned() {
+  if (!S()) return;
+  try {
+    const all = [];
+    for (let from = 0; ; from += 1000) {          // the database returns at most 1000 rows at a time
+      const r = await api('pokellect_owned?select=card_id,set_id,status&order=card_id.asc',
+        { headers: { 'Range-Unit': 'items', Range: `${from}-${from + 999}` } });
+      if (!r.ok) throw new Error(r.status);
+      const page = await r.json();
+      all.push(...page);
+      if (page.length < 1000) break;
+    }
+    owned = new Map(all.map(x => [x.card_id, { status: x.status, set_id: x.set_id }]));
+    putCache(cacheKey(), all);
+  } catch {
+    if (!S()) return;
+    const c = getCache(cacheKey());
+    if (c && !owned.size) owned = new Map(c.map(x => [x.card_id, { status: x.status, set_id: x.set_id }]));
+  }
+}
 
-// Refresh whenever MyCo is opened or comes back to the front: check the sign-in and look for a new version.
-function refresh() { if (MyCo.session) MyCo.token(); MyCo.checkUpdate(); }
+async function loadFinishes() {
+  if (!S()) return;
+  try {
+    const all = [];
+    for (let from = 0; ; from += 1000) {
+      const r = await api('pokellect_finish?select=card_id,finish,status&order=card_id.asc,finish.asc',
+        { headers: { 'Range-Unit': 'items', Range: `${from}-${from + 999}` } });
+      if (!r.ok) throw new Error(r.status);
+      const page = await r.json(); all.push(...page);
+      if (page.length < 1000) break;
+    }
+    fin = finFrom(all); putCache(finKey(), all);
+  } catch { if (S() && !fin.size) { const c = getCache(finKey()); if (c) fin = finFrom(c); } }
+}
+function finFrom(rows) { const m = new Map(); for (const x of rows) { if (!m.has(x.card_id)) m.set(x.card_id, {}); m.get(x.card_id)[x.finish] = x.status; } return m; }
+
+const ownedIn = id => { let n = 0; for (const v of owned.values()) if (v.set_id === id && v.status === 'owned') n++; return n; };
+
+// ---------- Screens ----------
+function render() {
+  const inSet = !!setId;
+  $('backhome').hidden = inSet; $('backsets').hidden = !inSet;
+  $('secShow').hidden = !inSet;
+  $('secType').hidden = !(inSet || query.trim());
+  $('secFin').hidden = !inSet;
+  updateFilterUI();
+  $('q').placeholder = inSet ? 'Search this set by name or Pokédex number' : 'Search sets, cards or Pokédex number';
+  $('title').textContent = inSet ? (cur?.name || setId) : 'Pokellect';
+  inSet ? renderSet() : renderSets();
+  watchMore();
+  if (inSet && cur) {
+    loadVariantCache(setId);
+    wantVariants(finFilter ? cur.cards : visibleCards());
+    if (finFilter) { const n = cur.cards.filter(c => variants.has(c.id)).length; if (n < cur.cards.length) $('stats').textContent = `Checking finishes… ${n} of ${cur.cards.length} cards`; }
+  } else if (!inSet && results && results.cards) wantVariants(results.cards.slice(0, results.shown));
+}
+
+// Set picture: TCGdex logo, then TCGdex symbol, then pokemontcg.io's logo; if none loads, only the name shows.
+function logoImg(s) {
+  const alts = [s.logo && s.logo + '.png', s.symbol && s.symbol + '.png', `https://images.pokemontcg.io/${encodeURIComponent(ptcgSet(s.id))}/logo.png`].filter(Boolean);
+  return `<img loading="lazy" src="${esc(alts[0])}" data-alts="${esc(JSON.stringify(alts.slice(1)))}" alt="" onerror="nextLogo(this)">`;
+}
+function nextLogo(img) {
+  let rest = []; try { rest = JSON.parse(img.dataset.alts || '[]'); } catch {}
+  if (!rest.length) { img.remove(); return; }
+  img.dataset.alts = JSON.stringify(rest.slice(1)); img.src = rest[0];
+}
+
+// pokemontcg.io names some sets differently from TCGdex (sv03.5 is sv3pt5, sm3.5 is sm35, sv03 is sv3).
+function ptcgSet(id) {
+  let s = String(id).toLowerCase().replace(/^([a-z]+)0+(\d)/, '$1$2');
+  const m = /^(.*?)(\d+)\.5$/.exec(s);
+  if (m) s = (m[1] === 'sv' || s === 'swsh12.5') ? `${m[1]}${m[2]}pt5` : `${m[1]}${m[2]}5`;
+  return s.replace('.', '');
+}
+// Card picture: TCGdex first, then pokemontcg.io (same set and number), then just the name.
+function cardImg(c) {
+  const alts = [];
+  if (c.image) alts.push(c.image + '/low.webp');
+  const num = String(c.localId).replace(/^0+(?=\d)/, '');
+  alts.push(`https://images.pokemontcg.io/${encodeURIComponent(ptcgSet(setOf(c)))}/${encodeURIComponent(num)}.png`);
+  return `<img loading="lazy" src="${esc(alts[0])}" data-alts="${esc(JSON.stringify(alts.slice(1)))}" alt="${esc(c.name)}" onerror="nextPic(this)">`;
+}
+function nextPic(img) {
+  let rest = []; try { rest = JSON.parse(img.dataset.alts || '[]'); } catch {}
+  if (rest.length) { img.dataset.alts = JSON.stringify(rest.slice(1)); img.src = rest[0]; return; }
+  const span = document.createElement('span'); span.className = 'noimg'; span.textContent = img.alt || 'No picture';
+  img.replaceWith(span);
+}
+
+function renderSets() {
+  const q = query.trim().toLowerCase();
+  const list = sets.filter(s => !q || s.name.toLowerCase().includes(q));
+  let have = 0; for (const v of owned.values()) if (v.status === 'owned') have++;
+  $('stats').textContent = `${have} cards owned`;
+  if (!sets.length) { $('main').innerHTML = '<div class="msg">Could not load the sets. Check your connection.</div>'; return; }
+  if (!list.length && !(results && query.trim())) { $('main').innerHTML = '<div class="msg">No sets match.</div>'; return; }
+  let cardsHtml = '';
+  // The count lives in the frozen header, so it stays visible while you scroll.
+  if (results && query.trim() && !results.loading && !results.error && results.total)
+    $('stats').textContent = `Showing ${Math.min(results.shown, results.total)} out of ${results.total} cards`;
+  if (results && query.trim()) {
+    cardsHtml = '<h2 class="sec">Cards</h2>' + (results.loading ? '<div class="msg">Searching…</div>'
+      : results.error ? '<div class="msg">Could not search. Check your connection.</div>'
+      : !results.cards.length ? '<div class="msg">No cards match.</div>'
+      : '<div class="grid">' + results.cards.slice(0, results.shown).map(c => cardTile(c, true)).join('') + '</div>'
+        + (results.shown < results.total ? '<div id="more" class="msg">Loading more…</div>' : ''));
+    if (list.length) cardsHtml += '<h2 class="sec">Sets</h2>';
+  }
+  if (cardsHtml && !list.length) { $('main').innerHTML = cardsHtml; return; }
+  $('main').innerHTML = cardsHtml + '<div class="grid">' + list.map(s => {
+    const n = ownedIn(s.id), pct = s.total ? Math.min(100, Math.round(n / s.total * 100)) : 0;
+    return `<button class="set ${s.total && n >= s.total ? 'done' : ''}" data-set="${esc(s.id)}">
+      <div class="logo">${logoImg(s)}</div>
+      <b>${esc(s.name)}</b><small>${n} / ${s.total}</small><div class="bar"><i style="width:${pct}%"></i></div></button>`;
+  }).join('') + '</div>';
+}
+
+// Search words match the card name (every card type). A number is a Pokédex number (1, 01, 001 = Bulbasaur),
+// so it finds Pokémon cards only; trainer and energy cards have no Pokédex number.
+function parseQuery(q) {
+  const toks = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const nums = toks.filter(t => /^#?\d+$/.test(t)).map(t => Number(t.replace('#', '')));
+  const words = toks.filter(t => !/^#?\d+$/.test(t)).join(' ');
+  return { words, num: nums.length ? nums[0] : null };
+}
+const matches = (c, pq) => !pq.words || c.name.toLowerCase().includes(pq.words);
+const setOf = c => c.setId || c.id.slice(0, c.id.length - String(c.localId).length - 1);
+
+// Card type filter -> TCGdex filter text.
+const TYPES = {
+  pokemon:   { filter: 'category=pokemon', label: 'Pokémon Card' },
+  trainer:   { filter: 'category=trainer', label: 'Trainer Card' },
+  item:      { filter: 'category=trainer&trainerType=item', label: 'Trainer Card · Item' },
+  supporter: { filter: 'category=trainer&trainerType=supporter', label: 'Trainer Card · Supporter' },
+  stadium:   { filter: 'category=trainer&trainerType=stadium', label: 'Trainer Card · Stadium' },
+  tool:      { filter: 'category=trainer&trainerType=tool', label: 'Trainer Card · Tool' },
+  energy:    { filter: 'category=energy', label: 'Energy Card' },
+};
+let typeFilter = '';
+const briefs = r => Array.isArray(r) ? r : (r && r.cards) || [];
+const dexCache = new Map();
+async function dexCards(n) {                       // all cards of Pokédex number n
+  if (!dexCache.has(n)) dexCache.set(n, briefs(await tcg('/dex-ids/' + n)));
+  return dexCache.get(n);
+}
+
+// ----- inside a set: the number and type filters need a lookup, so they are prepared first -----
+let setIds = { num: null, numFor: undefined, type: null, typeFor: '', setFor: '' };
+let prepSeq = 0, prepBusy = false, prepError = false;
+async function prepSet() {
+  if (!setId) return;
+  const pq = parseQuery(query), seq = ++prepSeq;
+  if (pq.num === null && !typeFilter) { setIds = { num: null, numFor: null, type: null, typeFor: '', setFor: setId }; prepBusy = false; render(); return; }
+  prepBusy = true; prepError = false; render();
+  try {
+    const next = { num: null, numFor: pq.num, type: null, typeFor: typeFilter, setFor: setId };
+    if (pq.num !== null) next.num = new Set((await dexCards(pq.num)).map(c => c.id));
+    if (typeFilter) {
+      const list = briefs(await tcg('/cards?id=' + encodeURIComponent(setId + '-') + '&' + TYPES[typeFilter].filter));
+      next.type = new Set(list.filter(c => c.id.startsWith(setId + '-')).map(c => c.id));
+    }
+    if (seq !== prepSeq) return;
+    setIds = next;
+  } catch { if (seq !== prepSeq) return; prepError = true; }
+  prepBusy = false; render();
+}
+const setReady = pq => !prepBusy && !prepError && setIds.setFor === setId && setIds.numFor === pq.num && setIds.typeFor === typeFilter;
+
+function visibleCards() {
+  const pq = parseQuery(query);
+  if ((pq.num !== null || typeFilter) && !setReady(pq)) return [];
+  return (cur?.cards || []).filter(c => {
+    if (!matches(c, pq)) return false;
+    if (pq.num !== null && !setIds.num.has(c.id)) return false;
+    if (typeFilter && !setIds.type.has(c.id)) return false;
+    const st = owned.get(c.id)?.status;
+    if (finFilter) { const v = variants.get(c.id); if (!v || !v[finFilter] || (fin.get(c.id) || {})[finFilter] === 'owned') return false; }
+    if (filter === 'owned') return st === 'owned';
+    if (filter === 'missing') return st !== 'owned';
+    if (filter === 'wanted') return st === 'wanted';
+    return true;
+  });
+}
+
+function cardTile(c, showSet) {
+  const st = owned.get(c.id)?.status || '';
+  // The top-right check shows the coolest finish owned. Coolest is the right-most button:
+  // Standard < Reverse < Holo < Full holo < special patterns < 1st Ed < Promo. Several finishes can be owned at once.
+  const f0 = fin.get(c.id) || {}, o = k => f0[k] === 'owned';
+  const anyExtra = EXTRA_KEYS.some(o);
+  const top = o('wPromo') ? 'wPromo' : o('firstEdition') ? 'firstEdition' : anyExtra ? 'extra' : (o('holo') && o('reverse')) ? 'full' : o('holo') ? 'holo' : o('reverse') ? 'reverse' : o('normal') ? 'normal' : '';
+  const sf = ['holo', 'full', 'extra', 'firstEdition', 'wPromo'].includes(top), sl = ['reverse', 'full', 'extra', 'firstEdition', 'wPromo'].includes(top);
+  const badges = (o('firstEdition') ? '<span class="mc" title="1st Edition">1st</span>' : '')
+    + (o('wPromo') ? '<span class="mc" title="Promo stamp"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg></span>' : '');
+  const where = showSet ? `${esc(sets.find(s => s.id === setOf(c))?.name || setOf(c))} · ` : '';
+  const sub = where + (typeFilter ? esc(TYPES[typeFilter].label) + ' · ' : '') + `#${esc(c.localId)}`;
+  return `<div class="card ${st}" data-id="${esc(c.id)}">
+    <div class="pic">${cardImg(c)}
+      ${st !== 'owned' ? `<button class="act heart ${st === 'wanted' ? 'on' : ''}" data-a="wanted" aria-label="Want ${esc(c.name)}" aria-pressed="${st === 'wanted'}"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 6.5 5.5 5.5 0 0 1 21.5 12c-2.5 4.4-9.5 9-9.5 9z"/></svg></button>` : ''}
+      <button class="act check ${st === 'owned' ? 'on' : ''} ${st === 'owned' && sf ? 'sf' : ''} ${st === 'owned' && sl ? 'sl' : ''} ${st === 'owned' && badges ? 'xb' : ''}" data-a="owned" aria-label="Own ${esc(c.name)}" aria-pressed="${st === 'owned'}"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${st === 'owned' && badges ? `<span class="mb">${badges}</span>` : ''}</button>
+    </div>
+    ${finButtons(c)}
+    <div class="info"><b>${esc(c.name)}</b><small>${sub}</small></div></div>`;
+}
+
+function renderSet() {
+  if (!cur) { $('main').innerHTML = '<div class="msg">Could not load this set. Check your connection.</div>'; $('stats').textContent = ''; return; }
+  const have = cur.cards.filter(c => owned.get(c.id)?.status === 'owned').length;
+  $('stats').textContent = `${have} of ${cur.cards.length} cards owned`;
+  const pq0 = parseQuery(query);
+  if (prepBusy || ((pq0.num !== null || typeFilter) && !prepError && !setReady(pq0))) { $('main').innerHTML = '<div class="msg">Searching…</div>'; return; }
+  if (prepError) { $('main').innerHTML = '<div class="msg">Could not search. Check your connection.</div>'; return; }
+  const list = visibleCards();
+  if (!list.length) { $('main').innerHTML = '<div class="msg">No cards match.</div>'; return; }
+  $('main').innerHTML = '<div class="grid">' + list.map(c => cardTile(c, false)).join('') + '</div>';
+}
+
+// ---------- Search across all sets ----------
+const PAGE = 50;          // cards shown at first, then 50 more each time you scroll to the bottom
+let moreObs = null;
+let results = null, searchSeq = 0, searchTimer = 0;
+async function runSearch() {
+  if (setId) return prepSet();
+  const q = query.trim(), pq = parseQuery(q), seq = ++searchSeq;
+  if (!q || (!pq.words && pq.num === null)) { results = null; render(); return; }
+  results = { q, cards: [], total: 0, loading: true, error: false }; render();
+  try {
+    const tf = typeFilter ? '&' + TYPES[typeFilter].filter : '';
+    let list;
+    if (pq.num !== null && typeFilter && typeFilter !== 'pokemon') list = [];          // only Pokémon have Pokédex numbers
+    else if (pq.num !== null) {
+      const dex = await dexCards(pq.num);
+      if (pq.words) {
+        const ids = new Set(dex.map(c => c.id));
+        list = briefs(await tcg('/cards?name=' + encodeURIComponent(pq.words))).filter(c => ids.has(c.id));
+      } else list = dex;
+    } else list = briefs(await tcg('/cards?name=' + encodeURIComponent(pq.words) + tf));
+    if (seq !== searchSeq) return;
+    const seen = new Set();
+    const all = list.filter(c => matches(c, pq) && !seen.has(c.id) && seen.add(c.id));
+    results = { q, cards: all, total: all.length, shown: PAGE, loading: false, error: false };
+  } catch { if (seq !== searchSeq) return; results = { q, cards: [], total: 0, loading: false, error: true }; }
+  render();
+}
+// When the bottom of the results comes into view, show 50 more.
+function watchMore() {
+  if (moreObs) { moreObs.disconnect(); moreObs = null; }
+  const el = $('more'); if (!el || !('IntersectionObserver' in window)) return;
+  moreObs = new IntersectionObserver(es => {
+    if (!es.some(e => e.isIntersecting) || !results || results.shown >= results.total) return;
+    results.shown += PAGE; render();
+  }, { rootMargin: '600px' });
+  moreObs.observe(el);
+}
+function searchSoon() { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 350); }
+
+// ---------- Which finishes each card comes in (loaded card by card, then remembered) ----------
+const variants = new Map();          // card_id -> {normal, reverse, holo, firstEdition, wPromo}
+const varKey = id => 'pokellect_var_v1_' + id;
+const inFlight = new Set(); let varTimer = 0, varDirty = new Set();
+function loadVariantCache(sid) { const c = getCache(varKey(sid)); if (c) for (const k in c) if (!variants.has(k)) variants.set(k, c[k]); }
+function wantVariants(cards) {
+  const todo = cards.filter(c => !variants.has(c.id) && !inFlight.has(c.id));
+  for (const c of todo) inFlight.add(c.id);
+  let i = 0;
+  const worker = async () => {
+    while (i < todo.length) {
+      const c = todo[i++];
+      try { const d = await tcg('/cards/' + encodeURIComponent(c.id)); variants.set(c.id, d.variants || {}); varDirty.add(setOf(c)); }
+      catch {}
+      inFlight.delete(c.id);
+      if (!varTimer) varTimer = setTimeout(() => { varTimer = 0; saveVariants(); render(); }, 500);
+    }
+  };
+  for (let w = 0; w < Math.min(6, todo.length); w++) worker();
+}
+function saveVariants() {
+  for (const sid of varDirty) {
+    const o = {}; for (const [k, v] of variants) if (k.startsWith(sid + '-')) o[k] = v;
+    putCache(varKey(sid), o);
+  }
+  varDirty = new Set();
+}
+let finFilter = '';          // 'normal' | 'reverse' | ... : show cards that come in this finish and I don't own yet
+
+// Finish buttons: a small card drawing for each finish, plus a label. No boxes.
+const CARD = '<rect class="cd" x="4" y="2" width="16" height="24" rx="2.5"/><rect class="wn" x="6.5" y="4.5" width="11" height="10" rx="1.2"/><path class="ln" d="M7.5 18h9M7.5 21.5h6"/>';
+const SPARK = '<path class="st" d="M12 5.4l1.2 3 3 1.1-3 1.1-1.2 3-1.2-3-3-1.1 3-1.1z"/>';
+const STAR = '<path class="st" d="M12 8.6l1.5 3 3.3.5-2.4 2.3.6 3.3-3-1.6-3 1.6.6-3.3-2.4-2.3 3.3-.5z"/>';
+const FIN_ICONS = {
+  normal: CARD,
+  holo: CARD + SPARK,
+  reverse: CARD,
+  full: CARD + SPARK,
+  firstEdition: '<circle class="cd" cx="12" cy="14" r="10"/><text class="tx" x="12" y="17.2">1st</text>',
+  wPromo: '<circle class="cd" cx="12" cy="14" r="10"/>' + STAR,
+  // extra finishes: the plain card plus a small mark in the picture area
+  pokeball: CARD + '<circle class="st" cx="12" cy="9.5" r="3.6"/><path class="st" d="M8.4 9.5h7.2"/><circle class="st" cx="12" cy="9.5" r="1"/>',
+  confetti: CARD + '<path class="st" d="M8.6 7l1.2 1.2M13.8 6.4l.2 1.7M15.6 10.4l-1.7.5M10.2 12l1.7-.4M8.2 10.8h.01M14.6 7.4h.01"/>',
+  crosshatch: CARD + '<path class="st" d="M7.6 11.6L11 6.2M10 13.4L15 6M13.4 14l3-4.4M6.8 8.6l3-3.4M15.4 13.2l1-1.6"/>',
+  cosmos: CARD + '<path class="st" d="M9 7.6h.01M13.6 6.8h.01M15.2 10.6h.01M11.2 11.6h.01M8.4 12.4h.01M12.2 8.8l.7 1.5 1.5.7-1.5.7-.7 1.5-.7-1.5-1.5-.7 1.5-.7z"/>',
+  crackedIce: CARD + '<path class="st" d="M7 10l3-2 1.6 3 3-1.4 1.8 3.4M10 8l.6-2.4M11.6 11l-.8 2.8M14.6 9.6l1.6-3"/>',
+  masterball: CARD + '<circle class="st" cx="12" cy="9.5" r="3.8"/><text class="tx" x="12" y="11.6">M</text>',
+};
+const FIN_SHORT = { normal: 'Standard', reverse: 'Reverse', holo: 'Holo', full: 'Full holo', firstEdition: '1st Ed', wPromo: 'Promo',
+  pokeball: 'Poké Ball', confetti: 'Confetti', crosshatch: 'Crosshatch', cosmos: 'Cosmos', crackedIce: 'Cracked ice', masterball: 'Master Ball' };
+function finButtons(c) {
+  const v = variants.get(c.id); if (!v) return '';
+  const f = fin.get(c.id) || {};
+  const list = FINISHES.filter(([k]) => v[k]);
+  if (!list.length) return '';
+  // Full holo = holo and reverse holo together. It is not a separate finish in the data: it lights up when both are owned.
+  if (v.holo && v.reverse) list.splice(list.findIndex(([k]) => k === 'holo') + 1, 0, ['full', 'Full holo (holo + reverse holo)']);
+  const btn = ([k, label], extra) => {
+    const on = k === 'full' ? f.holo === 'owned' && f.reverse === 'owned' : f[k] === 'owned';
+    return `<button class="fb ${k} ${extra ? 'xf' : ''} ${on ? 'on' : ''}" data-fin="${k}" title="${esc(label)}" aria-label="${esc(label)}" aria-pressed="${on}"><svg viewBox="0 0 24 28" aria-hidden="true">${FIN_ICONS[k]}</svg><span>${esc(FIN_SHORT[k])}</span></button>`;
+  };
+  const open = moreOpen.has(c.id) || EXTRA_KEYS.some(k => f[k] === 'owned');
+  return '<div class="fins">' + list.map(x => btn(x, false)).join('')
+    + `<button class="fb more" data-more="1" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} more finishes"><span class="plus" aria-hidden="true">${open ? '–' : '+'}</span><span>${open ? 'Less' : 'More'}</span></button></div>`
+    + (open ? '<div class="fins xtra">' + EXTRA.map(x => btn(x, true)).join('') + '</div>' : '');
+}
+
+// ---------- Finishes ----------
+async function setFinish(card, k, status) {
+  const sid = setOf(card), before = { ...(fin.get(card.id) || {}) }, beforeCard = owned.get(card.id);
+  const next = { ...before }; if (status === 'none') delete next[k]; else next[k] = status;
+  Object.keys(next).length ? fin.set(card.id, next) : fin.delete(card.id);
+  if (status === 'owned' && beforeCard?.status !== 'owned') owned.set(card.id, { status: 'owned', set_id: sid });   // owning any finish owns the card
+  render();
+  saves++;
+  const post = (table, body) => api(table, { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify(body) });
+  try {
+    let r = status === 'none'
+      ? await api(`pokellect_finish?card_id=eq.${encodeURIComponent(card.id)}&finish=eq.${k}`, { method: 'DELETE' })
+      : await post('pokellect_finish', { card_id: card.id, set_id: sid, finish: k, status });
+    if (!r.ok) throw new Error(r.status);
+    if (status === 'owned' && beforeCard?.status !== 'owned') { r = await post('pokellect_owned', { card_id: card.id, set_id: sid, status: 'owned' }); if (!r.ok) throw new Error(r.status); }
+    putCache(finKey(), [...fin].flatMap(([card_id, m]) => Object.entries(m).map(([finish, st]) => ({ card_id, finish, status: st }))));
+  } catch {
+    if (S()) { Object.keys(before).length ? fin.set(card.id, before) : fin.delete(card.id); beforeCard ? owned.set(card.id, beforeCard) : owned.delete(card.id); render(); alert('Could not save. Check your connection and try again.'); }
+  } finally { saves--; if (!saves && pendingReload) location.reload(); }
+}
+// ---------- Saving ----------
+async function setStatus(card, status) {
+  const before = owned.get(card.id);
+  if (status === 'none') owned.delete(card.id); else owned.set(card.id, { status, set_id: setOf(card) });
+  render();
+  saves++;
+  try {
+    let r;
+    if (status === 'none') {
+      r = await api(`pokellect_owned?card_id=eq.${encodeURIComponent(card.id)}`, { method: 'DELETE' });
+      if (r.ok && fin.has(card.id)) { fin.delete(card.id); api(`pokellect_finish?card_id=eq.${encodeURIComponent(card.id)}`, { method: 'DELETE' }).catch(() => {}); }
+    }
+    else r = await api('pokellect_owned', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
+      body: JSON.stringify({ card_id: card.id, set_id: setOf(card), status }) });
+    if (!r.ok) throw new Error(r.status);
+    putCache(cacheKey(), [...owned].map(([card_id, v]) => ({ card_id, set_id: v.set_id, status: v.status })));
+  } catch {
+    if (S()) { before ? owned.set(card.id, before) : owned.delete(card.id); render(); alert('Could not save. Check your connection and try again.'); }
+  } finally { saves--; if (!saves && pendingReload) location.reload(); }
+}
+
+// ---------- Navigation ----------
+async function go() {
+  setId = decodeURIComponent(location.hash.slice(1));
+  query = ''; results = null; typeFilter = ''; finFilter = ''; prepSeq++; prepBusy = false; prepError = false; setIds = { num: null, numFor: undefined, type: null, typeFor: '', setFor: '' };
+  $('q').value = ''; $('clear').hidden = true; filter = 'all';
+  $('fsheet').hidden = true; document.body.style.overflow = '';
+  document.querySelectorAll('#types .chip').forEach(c => c.classList.toggle('on', c.dataset.t === ''));
+  document.querySelectorAll('#finf .chip').forEach(c => c.classList.toggle('on', c.dataset.m === ''));
+  document.querySelectorAll('#chips .chip').forEach(c => c.classList.toggle('on', c.dataset.f === 'all'));
+  if (setId) { cur = getCache(setCacheKey(setId)); render(); await loadCurrentSet(); }
+  render(); window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', go);
+$('backsets').addEventListener('click', () => { location.hash = ''; history.replaceState(null, '', location.pathname); go(); });
+
+// ---------- Refresh whenever the app is opened or comes back to the front ----------
+async function refresh(force) {
+  if (!S() || saves > 0 || (!force && Date.now() - lastLoad < 3000)) return;
+  lastLoad = Date.now();
+  await Promise.all([loadOwned(), loadFinishes(), loadSets(), loadCurrentSet(true)]);
+  if (S()) render();
+  MyCo.checkUpdate();
+}
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
-window.addEventListener('pageshow', e => { if (e.persisted) { show(); refresh(); } });
+window.addEventListener('pageshow', e => { if (e.persisted) refresh(); });
 window.addEventListener('online', refresh);
 
-// A new version was installed: reload to use it, unless someone is in the middle of signing in.
-MyCo.registerSW('sw.js', { onNewVersion: () => {
-  if (!MyCo.session && ($('username').value || $('pin').value)) return; // applies on next open
+function saveView() { try { sessionStorage.setItem(VIEW_KEY, JSON.stringify({ query, filter })); } catch {} }
+
+$('q').addEventListener('input', e => { query = e.target.value; $('clear').hidden = !query; saveView(); render(); searchSoon(); });
+$('clear').addEventListener('click', () => { $('q').value = ''; query = ''; $('clear').hidden = true; saveView(); runSearch(); $('q').focus(); });
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  filter = b.dataset.f; saveView();
+  document.querySelectorAll('#chips .chip').forEach(c => c.classList.toggle('on', c === b));
+  render();
+});
+$('finf').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  finFilter = b.dataset.m;
+  document.querySelectorAll('#finf .chip').forEach(c => c.classList.toggle('on', c === b));
+  render();
+});
+$('types').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  typeFilter = b.dataset.t;
+  document.querySelectorAll('#types .chip').forEach(c => c.classList.toggle('on', c === b));
+  runSearch();
+});
+$('main').addEventListener('click', e => {
+  const s = e.target.closest('[data-set]');
+  if (s) { location.hash = encodeURIComponent(s.dataset.set); return; }
+  const fb = e.target.closest('.fb');
+  const btn = fb || e.target.closest('.act'); if (!btn) return;
+  const cid = btn.closest('.card').dataset.id;
+  if (fb && fb.dataset.more) { moreOpen.has(cid) ? moreOpen.delete(cid) : moreOpen.add(cid); render(); return; }
+  const card = cur?.cards.find(c => c.id === cid) || results?.cards.find(c => c.id === cid); if (!card) return;
+  if (fb) {
+    const k = fb.dataset.fin, f = fin.get(card.id) || {};
+    if (k === 'full') { const st = f.holo === 'owned' && f.reverse === 'owned' ? 'none' : 'owned'; setFinish(card, 'holo', st).then(() => setFinish(card, 'reverse', st)); return; }
+    setFinish(card, k, f[k] === 'owned' ? 'none' : 'owned'); return;
+  }
+  const want = btn.dataset.a;
+  setStatus(card, owned.get(card.id)?.status === want ? 'none' : want);
+});
+
+// ---------- Filter panel: the Show / Missing a finish / Card type chips live in a panel opened by the Filter button ----------
+const TYPE_SHORT = { pokemon: 'Pokémon', trainer: 'Trainer', item: 'Item', supporter: 'Supporter', stadium: 'Stadium', tool: 'Tool', energy: 'Energy' };
+const SHOW_LABEL = { owned: 'Owned', missing: 'Missing', wanted: 'Wanted' };
+function activeFilters() {
+  const a = [];
+  if (setId && filter !== 'all') a.push({ k: 'show', t: SHOW_LABEL[filter] || filter });
+  if (setId && finFilter) a.push({ k: 'fin', t: 'Missing ' + finLabel(finFilter) });
+  if (typeFilter) a.push({ k: 'type', t: TYPE_SHORT[typeFilter] || typeFilter });
+  return a;
+}
+function syncChips() {
+  document.querySelectorAll('#chips .chip').forEach(c => c.classList.toggle('on', c.dataset.f === filter));
+  document.querySelectorAll('#finf .chip').forEach(c => c.classList.toggle('on', c.dataset.m === finFilter));
+  document.querySelectorAll('#types .chip').forEach(c => c.classList.toggle('on', c.dataset.t === typeFilter));
+}
+function updateFilterUI() {
+  const can = !!setId || !!query.trim(), a = activeFilters();
+  $('fbtn').hidden = !can;
+  $('fcount').textContent = a.length; $('fcount').hidden = !a.length;
+  $('active').hidden = !can || !a.length;
+  $('active').innerHTML = a.map(x => `<button class="tag" type="button" data-k="${x.k}" aria-label="Remove filter ${esc(x.t)}">${esc(x.t)}<i aria-hidden="true">✕</i></button>`).join('');
+  if (!$('fsheet').hidden) {
+    const n = setId ? (cur && !prepBusy && !prepError ? visibleCards().length : null) : (results && !results.loading && !results.error ? results.total : null);
+    $('fgo').textContent = n === null ? 'Show cards' : `Show ${n} card${n === 1 ? '' : 's'}`;
+  }
+}
+function openFilter(open) {
+  $('fsheet').hidden = !open; $('fbtn').setAttribute('aria-expanded', String(open));
+  document.body.style.overflow = open ? 'hidden' : '';
+  if (open) { syncChips(); updateFilterUI(); $('fgo').focus(); } else $('fbtn').focus();
+}
+function clearFilter(keys) {
+  const hadType = !!typeFilter;
+  if (keys.includes('show')) filter = 'all';
+  if (keys.includes('fin')) finFilter = '';
+  if (keys.includes('type')) typeFilter = '';
+  syncChips(); saveView();
+  keys.includes('type') && hadType ? runSearch() : render();
+}
+$('fbtn').addEventListener('click', () => openFilter(true));
+$('fgo').addEventListener('click', () => openFilter(false));
+$('fclear').addEventListener('click', () => clearFilter(['show', 'fin', 'type']));
+$('fsheet').addEventListener('click', e => { if (e.target.id === 'fsheet') openFilter(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('fsheet').hidden) openFilter(false); });
+$('active').addEventListener('click', e => { const b = e.target.closest('.tag'); if (b) clearFilter([b.dataset.k]); });
+
+// A newer version of MyCo was installed: reload once to use it, without cutting off a save.
+MyCo.registerSW('../sw.js', { onNewVersion: () => {
+  saveView();
+  if (saves > 0) { pendingReload = true; return; }
   location.reload();
 } });
 
-renderTiles();
-show();
+(async function start() {
+  const c = getCache(cacheKey()); if (c && S()) owned = new Map(c.map(x => [x.card_id, { status: x.status, set_id: x.set_id }]));
+  const fc = getCache(finKey()); if (fc && S()) fin = finFrom(fc);
+  sets = getCache(setsKey) || [];
+  await go();
+  await refresh(true);
+})();
 </script>
 </body>
 </html>
